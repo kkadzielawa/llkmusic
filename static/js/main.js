@@ -7,8 +7,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const cartCountEl = document.getElementById('cart-count');
     const clearCartBtn = document.getElementById('clear-cart');
     const checkoutBtn = document.getElementById('checkout-btn');
+    const checkoutEnabled = checkoutBtn?.dataset.checkoutEnabled === 'true';
     const checkoutNote = document.getElementById('checkout-note');
     const checkoutForm = document.getElementById('checkout-form');
+    const confirmedCheckout = document.querySelector('.checkout-result[data-payment-confirmed="true"]');
     const contactForm = document.querySelector('.contact-form');
     const addToCartButtons = document.querySelectorAll('.add-to-cart');
     const currency = new Intl.NumberFormat('en-US', {
@@ -16,9 +18,17 @@ document.addEventListener('DOMContentLoaded', () => {
         currency: 'USD',
     });
     const MAX_CART_QUANTITY = 20;
-    let cart = loadCart();
+    let cart = confirmedCheckout ? [] : loadCart();
     let checkoutMessageTimeout;
     let checkoutPending = false;
+
+    if (confirmedCheckout) {
+        try {
+            window.localStorage.removeItem('llkmusic-cart');
+        } catch (error) {
+            // The cart will still clear from this page even if storage is unavailable.
+        }
+    }
 
     if (contactForm) {
         const submitButton = contactForm.querySelector('[type="submit"]');
@@ -176,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (checkoutBtn) {
-            checkoutBtn.disabled = checkoutPending || cart.length === 0;
+            checkoutBtn.disabled = checkoutPending || !checkoutEnabled || cart.length === 0;
         }
         if (clearCartBtn) {
             clearCartBtn.disabled = checkoutPending || cart.length === 0;
@@ -289,7 +299,7 @@ document.addEventListener('DOMContentLoaded', () => {
             submission_token: formData.get('submission_token'),
         };
 
-        setCheckoutMessage('Submitting your order...', 'info');
+        setCheckoutMessage('Starting secure checkout...', 'info');
         checkoutPending = true;
         checkoutForm.setAttribute('aria-busy', 'true');
         renderCart();
@@ -319,11 +329,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 return data;
             }))
             .then((data) => {
-                cart = [];
-                saveCart();
-                renderCart();
-                checkoutForm.reset();
-                setCheckoutMessage(data.message, 'success');
+                if (data.checkout_url) {
+                    window.location.assign(data.checkout_url);
+                    return;
+                }
+                if (data.already_paid) {
+                    cart = [];
+                    saveCart();
+                    renderCart();
+                    checkoutForm.reset();
+                    setCheckoutMessage(data.message || 'This order has already been paid.', 'success');
+                    return;
+                }
+                throw new Error('Unable to start secure checkout. Please try again.');
             })
             .catch((error) => {
                 const message = error instanceof TypeError

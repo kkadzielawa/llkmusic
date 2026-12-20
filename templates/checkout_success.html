@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title|default:'Payment Status | LLKMusic' }}{% endblock %}
+
+{% block content %}
+<section class="cart-section">
+    <div class="container">
+        <article class="card checkout-result" data-payment-confirmed="{{ payment_confirmed|yesno:'true,false' }}">
+            {% if payment_confirmed %}
+            <p class="eyebrow">Payment Confirmed</p>
+            <h1>Thanks for your order.</h1>
+            <p>Stripe confirmed your payment. I’ll follow up by email about scheduling or delivery.</p>
+            {% else %}
+            <p class="eyebrow">Checking Payment</p>
+            <h1>Your payment is being confirmed.</h1>
+            <p>If Stripe charged you, please don’t submit another payment. I’ll follow up by email once Stripe finishes confirming the order.</p>
+            {% endif %}
+            <div class="service-cta-actions">
+                <a href="{% url 'courses' %}" class="btn btn-primary">Back to Courses</a>
+                <a href="{% url 'home' %}#contact" class="btn btn-outline service-secondary-link">Contact Me</a>
+            </div>
+        </article>
+    </div>
+</section>
+{% endblock content %}

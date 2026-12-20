@@ -1,22 +1,28 @@
 import logging
 import json
+import uuid
 from decimal import Decimal
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.mail import EmailMessage
-from django.db import transaction
-from django.http import JsonResponse
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
 from django.templatetags.static import static
+from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.views import View
 from django.views.generic import FormView, TemplateView
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
 from llkmusic.structured_data import serialize_json_ld
 
 from .abuse import (
     MAX_PUBLIC_SUBMISSION_BYTES, SubmissionRejected, claim_submission,
-    limit_public_request, release_submission,
+    limit_public_request, release_duplicate_submission, release_submission,
 )
 from .catalog import MAX_CART_QUANTITY
 from .forms import CheckoutForm, ContactForm
@@ -24,6 +30,13 @@ from .models import Course, Order, OrderItem
 
 
 logger = logging.getLogger(__name__)
+
+
+def stripe_is_configured():
+    return (
+        settings.STRIPE_SECRET_KEY.startswith(('sk_test_', 'sk_live_'))
+        and settings.STRIPE_WEBHOOK_SECRET.startswith('whsec_')
+    )
 
 
 class SEOContextMixin:
@@ -270,6 +283,37 @@ class CartPageView(SEOContextMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['checkout_form'] = CheckoutForm()
+        context['stripe_checkout_enabled'] = bool(
+            stripe_is_configured()
+        )
+        return context
+
+
+class CartSuccessPageView(SEOContextMixin, TemplateView):
+    template_name = 'checkout_success.html'
+    page_title = 'Payment Status | LLKMusic'
+    page_description = 'Check the status of your LLKMusic course checkout.'
+    robots_content = 'noindex, nofollow'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['payment_confirmed'] = False
+        session_id = self.request.GET.get('session_id', '')
+        if not settings.STRIPE_SECRET_KEY.startswith(('sk_test_', 'sk_live_')) or not session_id.startswith('cs_') or len(session_id) > 255:
+            return context
+
+        try:
+            stripe = _stripe_sdk()
+            session = _stripe_object_to_dict(
+                stripe.v1.checkout.sessions.retrieve(session_id),
+            )
+            order = _order_for_stripe_session(session)
+            context['payment_confirmed'] = bool(
+                order
+                and _is_paid_checkout(session, order)
+            )
+        except Exception:
+            logger.exception('Could not confirm Stripe Checkout return')
         return context
 
 
@@ -277,6 +321,11 @@ class CheckoutView(View):
     http_method_names = ['post']
 
     def post(self, request, *args, **kwargs):
+        if not stripe_is_configured():
+            return JsonResponse(
+                {'error': 'Online checkout is not ready yet. Please contact me to place an order.'},
+                status=503,
+            )
         try:
             limit_public_request(request)
         except SubmissionRejected as error:
@@ -315,23 +364,137 @@ class CheckoutView(View):
         subtotal = sum(item['line_total'] for item in order_items)
         if subtotal > Decimal('999999.99'):
             return JsonResponse({'error': 'Order total is too large. Please contact me to arrange it.'}, status=400)
+
+        normalized_order = {
+            'name': form.cleaned_data['name'],
+            'email': form.cleaned_data['email'].casefold(),
+            'notes': form.cleaned_data['notes'],
+            'items': sorted((item['product'].slug, item['quantity']) for item in order_items),
+        }
+        checkout_fingerprint = salted_hmac(
+            'pages.stripe-checkout',
+            json.dumps(normalized_order, sort_keys=True),
+            algorithm='sha256',
+        ).hexdigest()
+
+        order = Order.objects.filter(
+            checkout_fingerprint=checkout_fingerprint,
+            status=Order.STATUS_PENDING,
+        ).order_by('-created_at').first()
+        try:
+            claim_submission(
+                'checkout', form.cleaned_data['submission_token'],
+                normalized_order,
+                form.cleaned_data['email'],
+            )
+        except SubmissionRejected as error:
+            if error.status != 409:
+                return self.submission_rejected(error)
+            # Reuse an open session after a retry, browser back action, or an
+            # ambiguous network response. Stripe's idempotency key below makes
+            # another create call safe when Stripe has not returned a session ID.
+            if not order:
+                return self.submission_rejected(error)
+
+        if order is None:
+            order = self._create_order(
+                form.cleaned_data, subtotal, order_items, checkout_fingerprint,
+            )
+
+        stripe = _stripe_sdk()
+        if order.stripe_session_id:
+            try:
+                session = _stripe_object_to_dict(
+                    stripe.v1.checkout.sessions.retrieve(order.stripe_session_id),
+                )
+            except Exception:
+                logger.exception('Could not retrieve existing Stripe Checkout session')
+                return JsonResponse(
+                    {'error': 'Could not resume secure checkout. Please try again shortly.'},
+                    status=502,
+                )
+            if session.get('status') == 'open' and session.get('url'):
+                return JsonResponse({
+                    'checkout_url': session['url'],
+                    'submission_token': form.new_submission_token(),
+                })
+            if _is_paid_checkout(session, order):
+                if not _complete_paid_order(session):
+                    return JsonResponse(
+                        {'error': 'Payment was received. Order confirmation is retrying; please do not pay again.'},
+                        status=502,
+                    )
+                return JsonResponse({
+                    'already_paid': True,
+                    'message': 'This order has already been paid.',
+                    'submission_token': form.new_submission_token(),
+                })
+            if session.get('status') == 'expired':
+                Order.objects.filter(pk=order.pk, status=Order.STATUS_PENDING).update(
+                    status=Order.STATUS_CANCELLED,
+                )
+                order = self._create_order(
+                    form.cleaned_data, subtotal, order_items, checkout_fingerprint,
+                )
+            else:
+                return JsonResponse(
+                    {'error': 'This checkout is already processing. Please wait a moment before retrying.'},
+                    status=409,
+                )
+
+        try:
+            session = _stripe_object_to_dict(
+                stripe.v1.checkout.sessions.create(
+                    params={
+                        'mode': 'payment',
+                        'customer_email': form.cleaned_data['email'],
+                        'client_reference_id': str(order.order_number),
+                        'metadata': {'order_number': str(order.order_number)},
+                        'line_items': [
+                            {
+                                'price_data': {
+                                    'currency': 'usd',
+                                    'product_data': {'name': item.product_name},
+                                    'unit_amount': int(item.unit_price * 100),
+                                },
+                                'quantity': item.quantity,
+                            }
+                            for item in order.items.all()
+                        ],
+                        'success_url': (
+                            f'{settings.SITE_URL}{reverse("cart_success")}'
+                            '?session_id={CHECKOUT_SESSION_ID}'
+                        ),
+                        'cancel_url': f'{settings.SITE_URL}{reverse("cart")}?checkout=cancelled',
+                    },
+                    options={'idempotency_key': str(order.order_number)},
+                )
+            )
+            if not session.get('id') or not session.get('url'):
+                raise ValueError('Stripe did not return a Checkout URL.')
+            order.stripe_session_id = session['id']
+            order.save(update_fields=['stripe_session_id'])
+        except Exception:
+            logger.exception('Stripe Checkout session creation failed')
+            return JsonResponse(
+                {'error': 'Could not start secure checkout. Please try again shortly.'},
+                status=502,
+            )
+
+        return JsonResponse({
+            'checkout_url': session['url'],
+            'submission_token': form.new_submission_token(),
+        })
+
+    def _create_order(self, customer, subtotal, order_items, checkout_fingerprint):
         try:
             with transaction.atomic():
-                claim_submission(
-                    'checkout', form.cleaned_data['submission_token'],
-                    {
-                        'name': form.cleaned_data['name'],
-                        'email': form.cleaned_data['email'].casefold(),
-                        'notes': form.cleaned_data['notes'],
-                        'items': sorted((item['product'].slug, item['quantity']) for item in order_items),
-                    },
-                    form.cleaned_data['email'],
-                )
                 order = Order.objects.create(
-                    customer_name=form.cleaned_data['name'],
-                    customer_email=form.cleaned_data['email'],
-                    notes=form.cleaned_data['notes'],
+                    customer_name=customer['name'],
+                    customer_email=customer['email'],
+                    notes=customer['notes'],
                     subtotal=subtotal,
+                    checkout_fingerprint=checkout_fingerprint,
                 )
                 OrderItem.objects.bulk_create([
                     OrderItem(
@@ -344,16 +507,15 @@ class CheckoutView(View):
                     )
                     for item in order_items
                 ])
-        except SubmissionRejected as error:
-            return self.submission_rejected(error)
-
-        self._send_order_notification(order)
-        return JsonResponse({
-            'subtotal': f'{order.subtotal:.2f}',
-            'item_count': sum(item['quantity'] for item in order_items),
-            'message': self._build_success_message(order_items),
-            'submission_token': form.new_submission_token(),
-        })
+        except IntegrityError:
+            # Concurrent requests for the same cart share one pending order.
+            order = Order.objects.filter(
+                checkout_fingerprint=checkout_fingerprint,
+                status=Order.STATUS_PENDING,
+            ).first()
+            if order is None:
+                raise
+        return order
 
     def submission_rejected(self, error):
         response = JsonResponse({'error': str(error)}, status=error.status)
@@ -403,27 +565,6 @@ class CheckoutView(View):
 
         return order_items
 
-    def _build_success_message(self, order_items):
-        purchased_items = [
-            (
-                f'{item["quantity"]} x {item["product"].name}'
-                if item['quantity'] > 1
-                else item['product'].name
-            )
-            for item in order_items
-        ]
-        return (
-            f'Thanks. Your order for {self._format_item_list(purchased_items)} '
-            'was received, and I will follow up by email.'
-        )
-
-    def _format_item_list(self, items):
-        if len(items) == 1:
-            return items[0]
-        if len(items) == 2:
-            return f'{items[0]} and {items[1]}'
-        return f'{", ".join(items[:-1])}, and {items[-1]}'
-
     def _send_order_notification(self, order):
         lines = [
             f'Order: {order.order_number}',
@@ -452,6 +593,136 @@ class CheckoutView(View):
             email.send(fail_silently=False)
         except Exception:
             logger.exception('Order notification email delivery failed')
+            return False
+        return True
+
+
+def _stripe_sdk():
+    from stripe import StripeClient
+
+    return StripeClient(settings.STRIPE_SECRET_KEY, max_network_retries=2)
+
+
+def _stripe_object_to_dict(value):
+    """Normalize Stripe SDK resources into dicts used by the checkout logic."""
+    if isinstance(value, dict):
+        return value
+    to_dict = getattr(value, 'to_dict', None)
+    if not callable(to_dict):
+        raise TypeError('Stripe returned an unexpected object.')
+    result = to_dict()
+    if not isinstance(result, dict):
+        raise TypeError('Stripe returned an unexpected object.')
+    return result
+
+
+def _order_for_stripe_session(session):
+    metadata = session.get('metadata') or {}
+    order_number = metadata.get('order_number') or session.get('client_reference_id')
+    try:
+        parsed_order_number = uuid.UUID(str(order_number))
+    except (ValueError, TypeError, AttributeError):
+        return None
+    return Order.objects.filter(order_number=parsed_order_number).first()
+
+
+def _is_paid_checkout(session, order):
+    try:
+        amount_total = int(session.get('amount_total'))
+    except (TypeError, ValueError):
+        return False
+    session_id = session.get('id')
+    return (
+        isinstance(session_id, str)
+        and session_id.startswith('cs_')
+        and order.stripe_session_id in (None, session_id)
+        and session.get('mode') == 'payment'
+        and session.get('payment_status') == 'paid'
+        and session.get('currency') == 'usd'
+        and amount_total == int(order.subtotal * 100)
+        and _order_for_stripe_session(session) == order
+    )
+
+
+def _complete_paid_order(session):
+    order = _order_for_stripe_session(session)
+    if not order or not _is_paid_checkout(session, order):
+        logger.error('Received a paid Stripe Checkout session that did not match an order')
+        return False
+
+    payment_intent = session.get('payment_intent')
+    if isinstance(payment_intent, dict):
+        payment_intent = payment_intent.get('id', '')
+
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        if order.status != Order.STATUS_COMPLETED:
+            order.status = Order.STATUS_COMPLETED
+            order.stripe_session_id = session.get('id') or order.stripe_session_id
+            order.stripe_payment_intent_id = str(payment_intent or '')
+            order.save(update_fields=[
+                'status', 'stripe_session_id', 'stripe_payment_intent_id',
+            ])
+        if order.owner_notified_at is None:
+            if not CheckoutView()._send_order_notification(order):
+                return False
+            order.owner_notified_at = timezone.now()
+            order.save(update_fields=['owner_notified_at'])
+    return True
+
+
+@csrf_exempt
+@require_POST
+def stripe_webhook(request):
+    if not stripe_is_configured():
+        return HttpResponse('Stripe webhooks are not configured.', status=503)
+    if len(request.body) > 1024 * 1024:
+        return HttpResponse('Webhook payload is too large.', status=413)
+
+    stripe = _stripe_sdk()
+    try:
+        event = _stripe_object_to_dict(stripe.construct_event(
+            request.body,
+            request.META.get('HTTP_STRIPE_SIGNATURE', ''),
+            settings.STRIPE_WEBHOOK_SECRET,
+        ))
+    except Exception:
+        return HttpResponseBadRequest('Invalid Stripe webhook signature or payload.')
+
+    event_type = event.get('type')
+    session = event.get('data', {}).get('object', {})
+    if event_type in (
+        'checkout.session.completed',
+        'checkout.session.async_payment_succeeded',
+    ):
+        if session.get('payment_status') == 'paid' and not _complete_paid_order(session):
+            return HttpResponse('Order confirmation will be retried.', status=500)
+    elif event_type in (
+        'checkout.session.expired',
+        'checkout.session.async_payment_failed',
+    ):
+        order = _order_for_stripe_session(session)
+        session_id = session.get('id')
+        if order and isinstance(session_id, str) and session_id.startswith('cs_'):
+            pending_order = Order.objects.filter(
+                pk=order.pk,
+                status=Order.STATUS_PENDING,
+            ).filter(Q(stripe_session_id__isnull=True) | Q(stripe_session_id=session_id))
+            cancelled = pending_order.update(
+                status=Order.STATUS_CANCELLED,
+                stripe_session_id=session_id,
+            )
+            if cancelled:
+                release_duplicate_submission('checkout', {
+                    'name': order.customer_name,
+                    'email': order.customer_email.casefold(),
+                    'notes': order.notes,
+                    'items': sorted(
+                        (item.product_id, item.quantity)
+                        for item in order.items.all()
+                    ),
+                })
+    return HttpResponse(status=200)
 
 
 class ServicesPageView(SEOContextMixin, TemplateView):

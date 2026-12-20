@@ -815,6 +815,17 @@ footer a:focus-visible,
     font: inherit;
 }
 
+.checkout-result {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px;
+}
+
+.checkout-result .service-cta-actions {
+    justify-content: flex-start;
+    margin-top: 24px;
+}
+
 @keyframes button-pop {
     0% {
         transform: scale(1);

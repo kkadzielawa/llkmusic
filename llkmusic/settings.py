@@ -223,3 +223,7 @@ CONTACT_FORM_RECIPIENTS = env_list(
 
 # Public site identity used for canonical URLs, robots.txt, and structured data.
 SITE_URL = os.environ.get('SITE_URL', 'https://www.llkmusic.com').rstrip('/')
+
+# Stripe Checkout. Keep the secret key and webhook signing secret private.
+STRIPE_SECRET_KEY = os.environ.get('STRIPE_SECRET_KEY', '').strip()
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '').strip()

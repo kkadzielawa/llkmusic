@@ -10,12 +10,15 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Order, SubmissionGuard
+from .stripe_test_utils import stripe_sdk
 
 
 @override_settings(
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     CONTACT_FORM_RECIPIENTS=['owner@example.com'],
     TRUST_PROXY_IP=False,
+    STRIPE_SECRET_KEY='sk_test_public_submission_tests',
+    STRIPE_WEBHOOK_SECRET='whsec_public_submission_tests',
 )
 class PublicSubmissionTests(TestCase):
     def token(self, scope='contact', age=5):
@@ -45,15 +48,22 @@ class PublicSubmissionTests(TestCase):
             content_type='application/json', **extra,
         )
 
-    def test_valid_forms_send_only_to_owner(self):
+    @patch('pages.views._stripe_sdk')
+    def test_contact_email_goes_to_owner_and_checkout_redirects_to_stripe(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         self.assertEqual(self.client.post(reverse('home'), self.contact_data()).status_code, 302)
-        self.assertEqual(self.checkout().status_code, 200)
+        response = self.checkout()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['checkout_url'], 'https://checkout.stripe.test/cs_test_checkout_123')
         self.assertEqual(Order.objects.count(), 1)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertTrue(all(message.to == ['owner@example.com'] for message in mail.outbox))
+        self.assertEqual(Order.objects.get().status, Order.STATUS_PENDING)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ['owner@example.com'])
 
     @override_settings(PUBLIC_FORM_MIN_SECONDS=0)
-    def test_rendered_forms_work_with_csrf_enforcement(self):
+    @patch('pages.views._stripe_sdk')
+    def test_rendered_forms_work_with_csrf_enforcement(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         client = Client(enforce_csrf_checks=True)
         home = client.get(reverse('home'))
         self.assertContains(home, 'name="submission_token"')
@@ -72,7 +82,8 @@ class PublicSubmissionTests(TestCase):
             content_type='application/json', HTTP_X_CSRFTOKEN=client.cookies['csrftoken'].value,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn('checkout_url', response.json())
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_missing_tokens_rejected_on_both_endpoints(self):
         response = self.client.post(reverse('home'), self.contact_data(submission_token=''))
@@ -110,13 +121,19 @@ class PublicSubmissionTests(TestCase):
         self.assertEqual(self.client.post(reverse('home'), data).status_code, 409)
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_checkout_replay_and_new_token_duplicate_create_one_order(self):
+    @patch('pages.views._stripe_sdk')
+    def test_checkout_replay_reuses_the_same_pending_session(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         data = self.checkout_data()
-        self.assertEqual(self.checkout(data).status_code, 200)
-        self.assertEqual(self.checkout(data).status_code, 409)
-        self.assertEqual(self.checkout().status_code, 409)
+        first_response = self.checkout(data)
+        self.assertEqual(first_response.status_code, 200)
+        second_response = self.checkout(data)
+        self.assertEqual(second_response.status_code, 200)
+        self.assertEqual(second_response.json()['checkout_url'], first_response.json()['checkout_url'])
+        self.assertEqual(self.checkout().status_code, 200)
         self.assertEqual(Order.objects.count(), 1)
-        self.assertEqual(len(mail.outbox), 1)
+        mock_stripe_sdk.return_value.v1.checkout.sessions.create.assert_called_once()
+        self.assertEqual(len(mail.outbox), 0)
 
     @override_settings(PUBLIC_FORM_IP_LIMIT=2)
     def test_ip_limit_is_shared_by_contact_and_checkout_and_has_retry_after(self):
@@ -136,7 +153,9 @@ class PublicSubmissionTests(TestCase):
         self.assertEqual(response.status_code, 429)
 
     @override_settings(PUBLIC_FORM_IP_LIMIT=1, TRUST_PROXY_IP=True)
-    def test_trusted_proxy_distinguishes_visitors_but_ignores_forwarded_for(self):
+    @patch('pages.views._stripe_sdk')
+    def test_trusted_proxy_distinguishes_visitors_but_ignores_forwarded_for(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         self.client.post(reverse('home'), {}, HTTP_X_REAL_IP='192.0.2.1')
         self.assertEqual(self.checkout(HTTP_X_REAL_IP='192.0.2.2').status_code, 200)
         self.assertEqual(self.checkout(
@@ -216,7 +235,8 @@ class PublicSubmissionTests(TestCase):
             self.client.post(reverse('home'), {})
             self.assertEqual(self.checkout().status_code, 429)
             future = timezone.now() + timedelta(minutes=11)
-            with patch('pages.abuse.timezone.now', return_value=future):
+            with patch('pages.abuse.timezone.now', return_value=future), \
+                    patch('pages.views._stripe_sdk', return_value=stripe_sdk()):
                 self.assertEqual(self.checkout().status_code, 200)
 
     def test_csrf_is_still_required_on_both_endpoints(self):

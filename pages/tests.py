@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from .forms import CheckoutForm, ContactForm
 from .models import Course, Order
+from .stripe_test_utils import stripe_sdk
 
 
 @override_settings(PUBLIC_FORM_MIN_SECONDS=0)
@@ -174,7 +175,7 @@ class PagesTests(TestCase):
         response = self.client.get(reverse('cart'))
         self.assertContains(response, 'Review your selected items')
         self.assertContains(response, 'Shopping Cart')
-        self.assertContains(response, 'Submit Order')
+        self.assertContains(response, 'Pay with Stripe')
         self.assertContains(response, reverse('cart_checkout'))
         self.assertNotContains(response, 'Add to Cart')
 
@@ -199,9 +200,13 @@ class PagesTests(TestCase):
     DEFAULT_FROM_EMAIL='LLKMusic <sender@example.com>',
     CONTACT_FORM_RECIPIENTS=['orders@example.com'],
     PUBLIC_FORM_MIN_SECONDS=0,
+    STRIPE_SECRET_KEY='sk_test_checkout_unit_tests',
+    STRIPE_WEBHOOK_SECRET='whsec_checkout_unit_tests',
 )
 class CheckoutTests(TestCase):
-    def test_valid_checkout_creates_order_and_sends_email(self):
+    @patch('pages.views._stripe_sdk')
+    def test_valid_checkout_creates_pending_order_and_returns_hosted_session(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         response = self.client.post(
             reverse('cart_checkout'),
             data=json.dumps({
@@ -221,21 +226,24 @@ class CheckoutTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
-        self.assertEqual(data['subtotal'], '173.00')
-        self.assertEqual(data['item_count'], 3)
-        self.assertNotIn('order_number', data)
-        self.assertIn('2 x Blues Guitar Foundations', data['message'])
-        self.assertIn('Private Learning Session', data['message'])
+        self.assertEqual(data['checkout_url'], 'https://checkout.stripe.test/cs_test_checkout_123')
 
         order = Order.objects.get()
         self.assertEqual(order.customer_name, 'Wes Montgomery')
         self.assertEqual(order.customer_email, 'wes@example.com')
         self.assertEqual(order.subtotal, 173)
+        self.assertEqual(order.status, Order.STATUS_PENDING)
+        self.assertEqual(order.stripe_session_id, 'cs_test_checkout_123')
         self.assertEqual(order.items.count(), 2)
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(mail.outbox[0].to, ['orders@example.com'])
-        self.assertEqual(mail.outbox[0].reply_to, ['wes@example.com'])
-        self.assertIn('Blues Guitar Foundations x 2', mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox), 0)
+        stripe_call = mock_stripe_sdk.return_value.v1.checkout.sessions.create.call_args
+        create_params = stripe_call.kwargs['params']
+        self.assertEqual(create_params['mode'], 'payment')
+        self.assertEqual(create_params['line_items'][0]['price_data']['unit_amount'], 4900)
+        self.assertEqual(create_params['line_items'][0]['quantity'], 2)
+        self.assertEqual(create_params['line_items'][1]['price_data']['unit_amount'], 7500)
+        self.assertEqual(create_params['line_items'][1]['quantity'], 1)
+        self.assertEqual(stripe_call.kwargs['options']['idempotency_key'], str(order.order_number))
 
     def test_checkout_rejects_unknown_product(self):
         response = self.client.post(
@@ -276,7 +284,9 @@ class CheckoutTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Order.objects.count(), 0)
 
-    def test_checkout_merges_duplicate_products(self):
+    @patch('pages.views._stripe_sdk')
+    def test_checkout_merges_duplicate_products(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         response = self.client.post(
             reverse('cart_checkout'),
             data=json.dumps({
@@ -300,9 +310,17 @@ class CheckoutTests(TestCase):
         self.assertEqual(item.product_id, 'jazz-chords')
         self.assertEqual(item.quantity, 3)
         self.assertEqual(item.line_total, 105)
-        self.assertIn('3 x Jazz Chord Starter Pack', response.json()['message'])
+        self.assertEqual(response.json()['checkout_url'], 'https://checkout.stripe.test/cs_test_checkout_123')
+        self.assertEqual(
+            mock_stripe_sdk.return_value.v1.checkout.sessions.create.call_args.kwargs[
+                'params'
+            ]['line_items'][0]['quantity'],
+            3,
+        )
 
-    def test_checkout_accepts_admin_created_course(self):
+    @patch('pages.views._stripe_sdk')
+    def test_checkout_accepts_admin_created_course(self, mock_stripe_sdk):
+        mock_stripe_sdk.return_value = stripe_sdk()
         Course.objects.create(
             slug='solo-guitar',
             name='Solo Guitar Arranging',
@@ -327,7 +345,7 @@ class CheckoutTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertIn('2 x Solo Guitar Arranging', response.json()['message'])
+        self.assertEqual(response.json()['checkout_url'], 'https://checkout.stripe.test/cs_test_checkout_123')
         order = Order.objects.get()
         self.assertEqual(order.subtotal, 128)
         self.assertEqual(order.items.get().product_name, 'Solo Guitar Arranging')
