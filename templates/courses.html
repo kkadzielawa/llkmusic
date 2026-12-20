@@ -8,7 +8,7 @@
         <div class="section-heading">
             <p class="eyebrow">LLKMusic Courses</p>
             <h1>Courses, sessions, and song resources</h1>
-            <p>Choose the music tools you want to work with. All prices are in U.S. dollars. Sending a request does not take payment; I’ll confirm availability, timing, and delivery details by email.</p>
+            <p>Choose the music tools you want to work with. All prices are in U.S. dollars. Pay securely through Stripe at checkout; I’ll follow up by email about scheduling or delivery.</p>
         </div>
 
         <div class="product-grid" aria-label="Courses">
@@ -20,7 +20,7 @@
                     <p>{{ product.description }}</p>
                 </div>
                 <div class="product-action">
-                    <strong>${{ product.price|floatformat:0 }}</strong>
+                    <strong>${{ product.price|floatformat:2 }}</strong>
                     <button type="button" class="btn btn-primary add-to-cart">Add to Cart</button>
                 </div>
             </article>
