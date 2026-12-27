@@ -96,6 +96,21 @@ class BlogTests(TestCase):
         self.assertContains(response, '/static/js/music-content.js', html=False)
         self.assertContains(response, 'mathjax@3.2.2/es5/tex-chtml.js', html=False)
 
+    def test_article_table_survives_sanitization_and_renders_accessibly(self):
+        self.post.body = (
+            '<div class="responsive-table"><table><caption>Beat count</caption>'
+            '<thead><tr><th scope="col">Beat</th><th scope="col">Count</th></tr></thead>'
+            '<tbody><tr><td>1</td><td>Downbeat</td></tr></tbody></table></div>'
+        )
+        self.post.save()
+
+        response = self.client.get(self.post.get_absolute_url())
+
+        self.assertContains(response, '<div class="responsive-table">', html=False)
+        self.assertContains(response, '<caption>Beat count</caption>', html=False)
+        self.assertContains(response, '<th scope="col">Beat</th>', html=False)
+        self.assertContains(response, '<td>Downbeat</td>', html=False)
+
     def test_post_detail_renders_rich_body_html(self):
         self.post.body = (
             '<p>Listen closely.</p>'
@@ -135,8 +150,10 @@ class BlogTests(TestCase):
     def test_editor_admin_exposes_rich_music_components(self):
         source = Path(__file__).resolve().parents[1] / 'static' / 'js' / 'blog-editor.js'
         editor_script = source.read_text(encoding='utf-8')
-        for label in ('Score', 'Guitar tab', 'Chord', 'Fretboard', 'YouTube', 'Practice', 'Theory', 'Table', 'Math'):
+        for label in ('Score', 'Tablature', 'Chord', 'Fretboard', 'YouTube', 'Practice', 'Theory', 'Table', 'Math'):
             self.assertIn(f"createButton('{label}'", editor_script)
+        self.assertIn('Enter row ${rowNumber}', editor_script)
+        self.assertIn(r'\\staff{tabs}', editor_script)
 
     def test_rich_article_demo_command_creates_an_unpublished_post(self):
         with TemporaryDirectory() as media_root:
@@ -148,7 +165,7 @@ class BlogTests(TestCase):
                     'llk-score-player', 'guitar-chord', 'guitar-fretboard',
                     'llk-audio-example', 'youtube-nocookie.com',
                     'practice-download', 'practice-callout', 'theory-callout',
-                    'responsive-table', r'\frac{60}',
+                    'responsive-table', r'\frac{60}', r'\staff{tabs}',
                 ):
                     self.assertIn(marker, demo.body)
                 self.assertTrue(Path(media_root, 'blog/editor/audio/rhythm-practice-demo.wav').exists())
