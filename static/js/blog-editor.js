@@ -158,7 +158,7 @@
 
     function insertScore(editor, mode, status) {
         const scoreDefault = '\\title "Original Note Pattern" \\tempo 80 \\track "Piano" \\staff{score} \\tuning piano :4 C4 D4 E4 G4 | A4 G4 E4 D4 |';
-        const tabDefault = '\\title "Original Guitar Pattern" \\tempo 80 \\track "Guitar" \\staff{score tabs} \\tuning (E2 A2 D3 G3 B3 E4) :4 0.6 3.5 2.4 0.5 | 3.5 2.4 0.5 0.6 |';
+        const tabDefault = '\\title "Original Guitar Tab" \\tempo 80 \\track "Guitar" \\staff{tabs} \\tuning (E2 A2 D3 G3 B3 E4) :4 0.6 3.5 2.4 0.5 | 3.5 2.4 0.5 0.6 |';
         const source = window.prompt(
             'Enter alphaTex source. Use pitch names for notation or fret.string values for guitar tablature.',
             mode === 'tab' ? tabDefault : scoreDefault
@@ -239,18 +239,48 @@
     }
 
     function insertTable(editor, status) {
-        const rawRows = window.prompt('Enter a table. Put the header first, then one row per line. Separate cells with |.', 'Beat | Count\n1 | Downbeat\n2 | Second beat\n3 | Third beat\n4 | Fourth beat');
-        if (rawRows === null) {
+        const caption = window.prompt('Table caption (optional)', 'Practice table');
+        if (caption === null) {
             return;
         }
-        const rows = rawRows.split(/\r?\n/).map((line) => line.split('|').map((cell) => cell.trim())).filter((row) => row.some(Boolean));
-        if (rows.length < 2 || rows.some((row) => row.length !== rows[0].length) || rows[0].length > 8 || rows.length > 30) {
-            status.textContent = 'A table needs a header and rows with the same number of cells (up to 8 columns and 30 rows).';
+        const rawHeader = window.prompt('Enter column headings on one line, separated by |.', 'Beat | Count');
+        if (rawHeader === null) {
             return;
         }
-        const head = rows[0].map((cell) => `<th scope="col">${escapeText(cell)}</th>`).join('');
-        const body = rows.slice(1).map((row) => `<tr>${row.map((cell) => `<td>${escapeText(cell)}</td>`).join('')}</tr>`).join('');
-        insertMediaHtml(editor, `<div class="responsive-table"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
+        const headings = rawHeader.split('|').map((cell) => cell.trim());
+        if (headings.length < 1 || headings.length > 8 || headings.some((cell) => !cell)) {
+            status.textContent = 'Enter between 1 and 8 nonempty column headings, separated by |.';
+            return;
+        }
+
+        const rows = [];
+        while (rows.length < 30) {
+            const rowNumber = rows.length + 1;
+            const example = headings.length === 2 && rowNumber === 1 ? '1 | Downbeat' : '';
+            const rawRow = window.prompt(
+                `Enter row ${rowNumber} with ${headings.length} cells separated by |. Leave blank to finish.`,
+                example
+            );
+            if (rawRow === null || !rawRow.trim()) {
+                break;
+            }
+            const cells = rawRow.split('|').map((cell) => cell.trim());
+            if (cells.length !== headings.length) {
+                status.textContent = `Row ${rowNumber} needs exactly ${headings.length} cells separated by |.`;
+                return;
+            }
+            rows.push(cells);
+        }
+        if (!rows.length) {
+            status.textContent = 'Add at least one table row before finishing.';
+            return;
+        }
+
+        const captionHtml = caption.trim() ? `<caption>${escapeText(caption.trim())}</caption>` : '';
+        const head = headings.map((cell) => `<th scope="col">${escapeText(cell)}</th>`).join('');
+        const body = rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeText(cell)}</td>`).join('')}</tr>`).join('');
+        insertMediaHtml(editor, `<div class="responsive-table"><table>${captionHtml}<thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
+        status.textContent = 'Responsive table inserted.';
         syncEditorMedia(editor);
     }
 
@@ -316,7 +346,7 @@
             }),
             createButton('Image / Audio / PDF', 'Upload an image, audio example, backing track, or PDF exercise', () => fileInput.click()),
             createButton('Score', 'Insert standard notation with playback controls', () => insertScore(editor, 'score', status)),
-            createButton('Guitar tab', 'Insert guitar tablature with playback controls', () => insertScore(editor, 'tab', status)),
+            createButton('Tablature', 'Insert guitar tablature with playback controls', () => insertScore(editor, 'tab', status)),
             createButton('Chord', 'Insert a guitar chord diagram', () => insertChord(editor, status)),
             createButton('Fretboard', 'Insert guitar fretboard markers', () => insertFretboard(editor, status)),
             createButton('YouTube', 'Embed a YouTube video using privacy-enhanced mode', () => {
