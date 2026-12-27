@@ -100,6 +100,20 @@ DEFAULT_FROM_EMAIL=LLKMusic <your-sender@gmail.com>
 CONTACT_FORM_RECIPIENTS=kkadzi25@gmail.com
 ```
 
+## Stripe Checkout
+
+The cart creates a hosted Stripe Checkout Session for the current available course prices. The server stores an order as pending payment and marks it paid only after Stripe's signed webhook confirms payment. Configure Stripe keys in `.env`; never put the secret or webhook signing key in browser code or commit them:
+
+```env
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+SITE_URL=http://localhost:8000
+```
+
+Use Stripe test keys locally and live keys only in production. Add a Stripe webhook endpoint for `https://www.llkmusic.com/cart/stripe/webhook/` and subscribe to `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired`. Checkout uses the payment methods enabled in your Stripe Dashboard; include these events so delayed methods can finish or fail safely. Copy that endpoint's signing secret into `STRIPE_WEBHOOK_SECRET`. For local webhook testing, the Stripe CLI can forward events to `http://localhost:8000/cart/stripe/webhook/`; use the CLI's generated `whsec_...` value locally. The success page is for the customer experience; the signed webhook is what updates paid status and sends the order notification. See Stripe's [hosted Checkout guide](https://docs.stripe.com/checkout/quickstart?lang=python) and [webhook signature guide](https://docs.stripe.com/webhooks/signature?lang=python).
+
+After deploying code that adds or changes database fields, apply migrations. The production container entrypoint runs migrations automatically; without Docker, run `python manage.py migrate`.
+
 ## Public form protection
 
 Contact and checkout submissions use server-side protection without requiring a CAPTCHA service:

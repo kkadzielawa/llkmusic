@@ -103,3 +103,8 @@ def claim_submission(scope, token, payload, email):
 def release_submission(keys):
     """Allow a genuine retry when contact email delivery fails."""
     SubmissionGuard.objects.filter(key__in=keys).delete()
+
+
+def release_duplicate_submission(scope, payload):
+    """Allow a fresh checkout after Stripe expires the prior session."""
+    SubmissionGuard.objects.filter(key=_key('duplicate', scope, payload)).delete()

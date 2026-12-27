@@ -7,8 +7,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const cartCountEl = document.getElementById('cart-count');
     const clearCartBtn = document.getElementById('clear-cart');
     const checkoutBtn = document.getElementById('checkout-btn');
+    const checkoutEnabled = checkoutBtn?.dataset.checkoutEnabled === 'true';
     const checkoutNote = document.getElementById('checkout-note');
     const checkoutForm = document.getElementById('checkout-form');
+    const confirmedCheckout = document.querySelector('.checkout-result[data-payment-confirmed="true"]');
     const contactForm = document.querySelector('.contact-form');
     const addToCartButtons = document.querySelectorAll('.add-to-cart');
     const currency = new Intl.NumberFormat('en-US', {
@@ -16,9 +18,17 @@ document.addEventListener('DOMContentLoaded', () => {
         currency: 'USD',
     });
     const MAX_CART_QUANTITY = 20;
-    let cart = loadCart();
+    let cart = confirmedCheckout ? [] : loadCart();
     let checkoutMessageTimeout;
     let checkoutPending = false;
+
+    if (confirmedCheckout) {
+        try {
+            window.localStorage.removeItem('llkmusic-cart');
+        } catch (error) {
+            // The cart will still clear from this page even if storage is unavailable.
+        }
+    }
 
     if (contactForm) {
         const submitButton = contactForm.querySelector('[type="submit"]');
@@ -36,34 +46,38 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('pageshow', () => {
             contactForm.removeAttribute('aria-busy');
             submitButton.disabled = false;
-            submitButton.textContent = 'Send';
+            submitButton.textContent = 'Send inquiry';
         });
     }
 
     if (menuBtn && navMenu) {
-        menuBtn.addEventListener('click', () => {
-            navMenu.classList.toggle('show');
-            menuBtn.setAttribute('aria-expanded', navMenu.classList.contains('show') ? 'true' : 'false');
-            const icon = menuBtn.querySelector('i');
+        const setMenuOpen = (isOpen) => {
+            navMenu.classList.toggle('show', isOpen);
+            menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            menuBtn.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+            const icon = menuBtn.querySelector('.menu-icon');
             if (icon) {
-                if (navMenu.classList.contains('show')) {
-                    icon.classList.remove('fa-bars');
-                    icon.classList.add('fa-times');
-                } else {
-                    icon.classList.remove('fa-times');
-                    icon.classList.add('fa-bars');
-                }
+                icon.textContent = isOpen ? '×' : '☰';
             }
+        };
+
+        menuBtn.addEventListener('click', () => {
+            setMenuOpen(!navMenu.classList.contains('show'));
         });
-        navMenu.addEventListener('keydown', (event) => {
+        document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && navMenu.classList.contains('show')) {
-                menuBtn.click();
+                setMenuOpen(false);
                 menuBtn.focus();
             }
         });
         navMenu.addEventListener('click', (event) => {
             if (event.target.closest('a') && navMenu.classList.contains('show')) {
-                menuBtn.click();
+                setMenuOpen(false);
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (navMenu.classList.contains('show') && !navMenu.contains(event.target) && !menuBtn.contains(event.target)) {
+                setMenuOpen(false);
             }
         });
     }
@@ -159,6 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (cartCountEl) {
             cartCountEl.textContent = itemCount;
+            cartCountEl.closest('a')?.setAttribute('aria-label', `Cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`);
             cartCountEl.classList.remove('cart-count-pop');
             void cartCountEl.offsetWidth;
             cartCountEl.classList.add('cart-count-pop');
@@ -176,7 +191,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (checkoutBtn) {
-            checkoutBtn.disabled = checkoutPending || cart.length === 0;
+            checkoutBtn.disabled = checkoutPending || !checkoutEnabled || cart.length === 0;
         }
         if (clearCartBtn) {
             clearCartBtn.disabled = checkoutPending || cart.length === 0;
@@ -289,7 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
             submission_token: formData.get('submission_token'),
         };
 
-        setCheckoutMessage('Submitting your order...', 'info');
+        setCheckoutMessage('Starting secure checkout...', 'info');
         checkoutPending = true;
         checkoutForm.setAttribute('aria-busy', 'true');
         renderCart();
@@ -319,11 +334,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 return data;
             }))
             .then((data) => {
-                cart = [];
-                saveCart();
-                renderCart();
-                checkoutForm.reset();
-                setCheckoutMessage(data.message, 'success');
+                if (data.checkout_url) {
+                    window.location.assign(data.checkout_url);
+                    return;
+                }
+                if (data.already_paid) {
+                    cart = [];
+                    saveCart();
+                    renderCart();
+                    checkoutForm.reset();
+                    setCheckoutMessage(data.message || 'This order has already been paid.', 'success');
+                    return;
+                }
+                throw new Error('Unable to start secure checkout. Please try again.');
             })
             .catch((error) => {
                 const message = error instanceof TypeError
