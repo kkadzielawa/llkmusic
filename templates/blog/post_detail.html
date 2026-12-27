@@ -5,20 +5,67 @@
 {% block content %}
 <section class="blog-detail-section section-pad">
     <div class="container">
-        <a href="{% url 'blog:post_list' %}" class="text-link blog-back-link">&larr; Back to lessons</a>
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <ol>{% for crumb in breadcrumbs %}<li>{% if crumb.url %}<a href="{{ crumb.url }}">{{ crumb.title }}</a>{% else %}<span aria-current="page">{{ crumb.title }}</span>{% endif %}</li>{% endfor %}</ol>
+        </nav>
         
         <article class="blog-detail-card">
             <h1>{{ post.title }}</h1>
-            
+            {% if post.subject or post.difficulty or post.estimated_reading_minutes or post.estimated_practice_minutes %}
+            <div class="lesson-metadata">
+                {% if post.subject %}<span>{{ post.subject.name }}</span>{% endif %}
+                {% if post.difficulty %}<span>{{ post.get_difficulty_display }}</span>{% endif %}
+                {% if post.estimated_reading_minutes %}<span>{{ post.estimated_reading_minutes }} min read</span>{% endif %}
+                {% if post.estimated_practice_minutes %}<span>{{ post.estimated_practice_minutes }} min practice</span>{% endif %}
+            </div>
+            {% endif %}
             <div class="blog-detail-meta">
                 <span>Published on {{ post.created_at|date:"F d, Y" }}</span>
                 <span>By {{ post.get_author_display_name }}</span>
             </div>
+
+            {% if learning_objectives %}
+            <section class="lesson-objectives" aria-labelledby="lesson-objectives-heading">
+                <h2 id="lesson-objectives-heading">What you’ll learn</h2>
+                <ul>{% for objective in learning_objectives %}<li>{{ objective }}</li>{% endfor %}</ul>
+            </section>
+            {% endif %}
+
+            {% if prerequisites %}
+            <aside class="lesson-prerequisites" aria-labelledby="lesson-prerequisites-heading">
+                <h2 id="lesson-prerequisites-heading">Before this lesson</h2>
+                <ul>{% for prerequisite in prerequisites %}<li><a href="{{ prerequisite.get_absolute_url }}">{{ prerequisite.title }}</a></li>{% endfor %}</ul>
+            </aside>
+            {% endif %}
             
-            <div class="blog-entry-content">
+            <div class="blog-entry-content" id="lesson-content">
                 {{ post.body|safe }}
             </div>
         </article>
+
+        {% if current_learning_path %}
+        <nav class="lesson-sequence" aria-label="Learning path lesson navigation">
+            {% if previous_lesson %}<a class="lesson-sequence__link lesson-sequence__link--previous" href="{{ previous_lesson.get_absolute_url }}?path={{ current_learning_path.slug|urlencode }}"><span>Previous lesson</span><strong>{{ previous_lesson.title }}</strong></a>{% else %}<span></span>{% endif %}
+            <a class="lesson-sequence__path" href="{{ current_learning_path.get_absolute_url }}">{{ current_learning_path.title }}</a>
+            {% if next_lesson %}<a class="lesson-sequence__link lesson-sequence__link--next" href="{{ next_lesson.get_absolute_url }}?path={{ current_learning_path.slug|urlencode }}"><span>Next lesson</span><strong>{{ next_lesson.title }}</strong></a>{% else %}<span></span>{% endif %}
+        </nav>
+        {% endif %}
+
+        {% if related_lessons %}
+        <section class="related-lessons" aria-labelledby="related-lessons-heading">
+            <h2 id="related-lessons-heading">Related lessons</h2>
+            <div class="related-lessons__grid">
+                {% for lesson in related_lessons %}<article><p class="eyebrow">{% if lesson.subject %}{{ lesson.subject.name }}{% else %}Lesson{% endif %}</p><h3><a href="{{ lesson.get_absolute_url }}">{{ lesson.title }}</a></h3><p>{{ lesson.get_body_excerpt }}</p></article>{% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% if learning_paths %}
+        <section class="article-paths" aria-labelledby="article-paths-heading">
+            <h2 id="article-paths-heading">Learning paths for this lesson</h2>
+            <div class="subject-chip-list">{% for path in learning_paths %}<a href="{{ path.get_absolute_url }}">{{ path.title }}</a>{% endfor %}</div>
+        </section>
+        {% endif %}
     </div>
 </section>
 {% endblock content %}
