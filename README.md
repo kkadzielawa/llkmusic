@@ -50,6 +50,15 @@ python manage.py migrate
 python manage.py runserver
 ```
 
+## Learning paths and lessons
+
+- `/learn/` is the learning landing page. It lists published learning paths and provides subject, difficulty, and text search filters over published lessons.
+- `/learn/<path-slug>/` shows the published lessons in the order set by the path's lesson rows.
+- Existing article URLs remain `/blog/<post-slug>/`. Posts can belong to multiple paths without copying their content.
+- In Django admin, use **Subjects** to manage the subject catalog, **Learning paths** to create/edit paths and order lessons, and **Blog posts** to set lesson metadata, prerequisites, related lessons, publication state, and path membership.
+- The migration seeds the initial subject names. It does not create empty sample paths or assign existing posts to subjects; make those editorial choices in admin before publishing a path.
+- A path can be published before it has lessons. Its public page will explain that no published lessons are available yet.
+
 ## Production
 
 Use `docker-compose.prod.yml` on the DigitalOcean droplet with a populated `.env`:

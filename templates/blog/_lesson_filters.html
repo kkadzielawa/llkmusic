@@ -1,0 +1,26 @@
+<form class="lesson-filters" method="get" action="{{ filter_action }}" role="search" aria-label="Search educational lessons">
+    <div class="lesson-filters__search">
+        <label for="lesson-search">Search lessons</label>
+        <input id="lesson-search" type="search" name="q" value="{{ search_query }}" maxlength="120" placeholder="Try harmony, rhythm, or improvisation">
+    </div>
+    <div class="lesson-filters__field">
+        <label for="lesson-subject">Subject</label>
+        <select id="lesson-subject" name="subject">
+            <option value="">All subjects</option>
+            {% for subject in subjects %}
+            <option value="{{ subject.slug }}"{% if subject.slug == selected_subject %} selected{% endif %}>{{ subject.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="lesson-filters__field">
+        <label for="lesson-difficulty">Difficulty</label>
+        <select id="lesson-difficulty" name="difficulty">
+            <option value="">All levels</option>
+            {% for value, label in difficulty_choices %}
+            <option value="{{ value }}"{% if value == selected_difficulty %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if has_lesson_filters %}<a class="lesson-filters__clear" href="{{ filter_action }}">Clear filters</a>{% endif %}
+</form>

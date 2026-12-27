@@ -88,7 +88,7 @@ class BlogTests(TestCase):
         self.post.save()
 
         response = self.client.get(reverse('blog:post_detail', args=[self.post.slug]))
-        self.assertContains(response, '<div class="blog-entry-content">', html=False)
+        self.assertContains(response, '<div class="blog-entry-content" id="lesson-content">', html=False)
         self.assertContains(response, '<figure class="media-size-medium"><img src="/media/blog/editor/blues.jpg" alt="Blues guitar"></figure>', html=False)
         self.assertContains(response, 'referrerpolicy="strict-origin-when-cross-origin"', html=False)
         self.assertContains(response, '<figure class="media-size-small"><audio controls src="/media/blog/editor/track.mp3"></audio></figure>', html=False)

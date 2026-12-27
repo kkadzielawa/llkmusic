@@ -50,7 +50,7 @@ class PagesTests(TestCase):
     def test_global_navigation_links_to_requested_sections_and_pages(self):
         response = self.client.get(reverse('home'))
         for href, label in [
-            ('/blog/', 'Learn'),
+            ('/learn/', 'Learn'),
             ('/courses/', 'Courses'),
             ('/#tools', 'Tools'),
             ('/#repertoire', 'Repertoire'),
@@ -521,6 +521,7 @@ class SEOTests(TestCase):
         response = self.client.get(reverse('sitemap_xml'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'https://www.llkmusic.com/')
+        self.assertContains(response, 'https://www.llkmusic.com/learn/')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("blog:post_list")}')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("courses")}')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("services")}')

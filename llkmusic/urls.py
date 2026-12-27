@@ -20,14 +20,16 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 
 from blog import admin_views as blog_admin_views
+from blog.views import LearningLandingView, LearningPathDetailView
 
-from .sitemaps import BlogPostSitemap, StaticViewSitemap
+from .sitemaps import BlogPostSitemap, LearningPathSitemap, StaticViewSitemap
 from .views import canonical_sitemap
 
 
 sitemaps = {
     'pages': StaticViewSitemap,
     'blog_posts': BlogPostSitemap,
+    'learning_paths': LearningPathSitemap,
 }
 
 urlpatterns = [
@@ -40,6 +42,8 @@ urlpatterns = [
         name='robots_txt',
     ),
     path('sitemap.xml', canonical_sitemap, {'sitemaps': sitemaps}, name='sitemap_xml'),
+    path('learn/', LearningLandingView.as_view(), name='learn'),
+    path('learn/<slug:slug>/', LearningPathDetailView.as_view(), name='learning_path'),
     path('', include('pages.urls')),
     path('blog/', include('blog.urls')),
 ]
