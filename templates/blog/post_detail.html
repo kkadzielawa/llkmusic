@@ -39,7 +39,7 @@
             {% endif %}
             
             <div class="blog-entry-content" id="lesson-content">
-                {{ post.body|safe }}
+                {{ article_body_html }}
             </div>
         </article>
 
@@ -69,3 +69,15 @@
     </div>
 </section>
 {% endblock content %}
+
+{% block page_scripts %}
+{% load static %}
+{% if has_music_notation %}
+<script src="https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.9.0/dist/alphaTab.min.js" defer></script>
+{% endif %}
+{% if has_music_components %}<script src="{% static 'js/music-content.js' %}" defer></script>{% endif %}
+{% if has_math %}
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+{% endif %}
+{% endblock page_scripts %}

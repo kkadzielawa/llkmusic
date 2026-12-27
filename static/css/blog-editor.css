@@ -114,3 +114,35 @@
     margin: 8px 0 0;
     color: #445063;
 }
+
+.llk-editor-canvas .llk-music-example,
+.llk-editor-canvas .guitar-chord,
+.llk-editor-canvas .guitar-fretboard,
+.llk-editor-canvas .practice-callout,
+.llk-editor-canvas .theory-callout {
+    padding: 16px;
+    border: 1px solid #d6e0eb;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.llk-editor-canvas .llk-alpha-tex {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.llk-editor-canvas .responsive-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.llk-editor-canvas table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.llk-editor-canvas th,
+.llk-editor-canvas td {
+    padding: 8px;
+    border: 1px solid #d6e0eb;
+}

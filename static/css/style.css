@@ -1707,6 +1707,237 @@ footer { height: auto; border: 0; background: #0a2038; color: #fff; }
 .blog-back-link { margin-bottom: 5px; }
 .blog-detail-meta { display: flex; flex-wrap: wrap; gap: 8px 17px; margin: 0 0 28px; padding-bottom: 17px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
 .blog-entry-content { color: #34475b; }
+
+.blog-entry-content .llk-music-example,
+.blog-entry-content .guitar-chord,
+.blog-entry-content .guitar-fretboard {
+    margin: 1.5rem 0;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid #d9e3ed;
+    border-radius: 14px;
+    background: #f8fafc;
+    color: #1c3047;
+}
+
+.llk-alpha-tab-score {
+    width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
+.llk-alpha-tab-score canvas,
+.llk-alpha-tab-score svg {
+    max-width: 100%;
+}
+
+.llk-score-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+}
+
+.llk-score-control,
+.llk-score-controls select {
+    min-height: 42px;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid #aebfd0;
+    border-radius: 8px;
+    background: white;
+    color: #173653;
+    font: inherit;
+}
+
+.llk-score-control:not(:disabled) {
+    cursor: pointer;
+}
+
+.llk-score-control:focus-visible,
+.llk-score-controls select:focus-visible,
+.llk-score-loop-label input:focus-visible {
+    outline: 3px solid #6c8df5;
+    outline-offset: 2px;
+}
+
+.llk-score-loop-label,
+.llk-score-speed-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+}
+
+.llk-score-status {
+    min-height: 1.4em;
+    margin: 0.7rem 0 0;
+    color: #53677c;
+    font-size: 0.9rem;
+}
+
+.llk-score-source {
+    margin-top: 0.75rem;
+}
+
+.llk-score-source summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.llk-alpha-tex {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border-radius: 8px;
+    background: #edf2f7;
+    font-size: 0.88rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.guitar-diagram-svg {
+    display: block;
+    width: min(100%, 340px);
+    height: auto;
+    margin: 0 auto;
+}
+
+.guitar-diagram-string,
+.guitar-diagram-fret {
+    stroke: #53677c;
+    stroke-width: 1.5;
+}
+
+.guitar-diagram-nut {
+    stroke: #173653;
+    stroke-width: 4;
+}
+
+.guitar-diagram-dot {
+    fill: #173653;
+}
+
+.guitar-diagram-dot-label {
+    fill: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    text-anchor: middle;
+}
+
+.guitar-diagram-muted,
+.guitar-diagram-fret-number,
+.guitar-diagram-string-label {
+    fill: #40566d;
+    font-size: 11px;
+    text-anchor: middle;
+}
+
+.guitar-diagram-muted {
+    font-size: 16px;
+}
+
+.guitar-diagram-open {
+    fill: none;
+    stroke: #173653;
+    stroke-width: 1.8;
+}
+
+.responsive-table {
+    max-width: 100%;
+    margin: 1.25rem 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+}
+
+.responsive-table table {
+    width: 100%;
+    min-width: 420px;
+    border-collapse: collapse;
+}
+
+.responsive-table caption {
+    padding: 0.6rem;
+    font-weight: 600;
+    text-align: left;
+}
+
+.responsive-table th,
+.responsive-table td {
+    padding: 0.7rem;
+    border: 1px solid #d5e0eb;
+    text-align: left;
+    vertical-align: top;
+}
+
+.responsive-table th {
+    background: #eef3f8;
+}
+
+.practice-callout,
+.theory-callout {
+    margin: 1.4rem 0;
+    padding: 1.1rem 1.3rem;
+    border-left: 5px solid #2867a4;
+    border-radius: 8px;
+    background: #eef6fc;
+}
+
+.theory-callout {
+    border-left-color: #a07120;
+    background: #fff8e8;
+}
+
+.practice-callout h3,
+.theory-callout h3 {
+    margin: 0 0 0.4rem;
+    color: #173653;
+}
+
+.practice-callout p:last-child,
+.theory-callout p:last-child {
+    margin-bottom: 0;
+}
+
+.llk-audio-example audio {
+    width: min(100%, 620px);
+}
+
+.practice-download a {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    background: #173653;
+    color: #fff;
+    text-decoration: none;
+}
+
+.practice-download a:hover,
+.practice-download a:focus-visible {
+    background: #24577f;
+}
+
+@media (max-width: 600px) {
+    .llk-score-controls {
+        align-items: stretch;
+    }
+
+    .llk-score-control,
+    .llk-score-speed-label,
+    .llk-score-loop-label {
+        min-height: 44px;
+    }
+
+    .llk-score-speed-label,
+    .llk-score-loop-label {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .responsive-table table {
+        min-width: 360px;
+    }
+}
 .blog-pagination { display: flex; align-items: center; justify-content: center; gap: 15px; margin-top: 32px; }
 .blog-pagination > span { color: var(--muted); font-weight: 700; }
 .blog-pagination .btn { min-height: 40px; padding: 8px 15px; }

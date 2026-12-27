@@ -47,6 +47,8 @@
         }[character]));
     }
 
+    const escapeText = escapeAttribute;
+
     function cleanEditorHtml(editor) {
         const clone = editor.cloneNode(true);
         clone.querySelectorAll('.is-selected-media').forEach((node) => {
@@ -109,20 +111,30 @@
         editor.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
-    function extractIframeSrc(input) {
-        const match = input.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-        return match ? match[1] : input;
-    }
-
     function toYoutubeEmbedUrl(url) {
-        const match = url.match(
-            /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([^&?/]+)/
-        );
-        if (!match) {
+        let parsed;
+        try {
+            parsed = new URL(url.trim());
+        } catch (_error) {
             return null;
         }
 
-        return `https://www.youtube.com/embed/${match[1]}?rel=0`;
+        const host = parsed.hostname.toLowerCase();
+        let videoId = '';
+        if (host === 'youtu.be') {
+            videoId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+        } else if (['youtube.com', 'www.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(host)) {
+            if (parsed.pathname === '/watch') {
+                videoId = parsed.searchParams.get('v') || '';
+            } else {
+                const match = parsed.pathname.match(/^\/(?:embed|shorts)\/([a-zA-Z0-9_-]+)$/);
+                videoId = match ? match[1] : '';
+            }
+        }
+        if (!/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+            return null;
+        }
+        return `https://www.youtube-nocookie.com/embed/${videoId}?rel=0`;
     }
 
     function wrapEmbedUrl(url) {
@@ -130,23 +142,124 @@
             return '';
         }
 
-        let embedUrl = extractIframeSrc(url.trim());
-        const youtubeEmbedUrl = toYoutubeEmbedUrl(embedUrl);
-        const vimeoMatch = embedUrl.match(/vimeo\.com\/(\d+)/);
-
-        if (youtubeEmbedUrl) {
-            embedUrl = youtubeEmbedUrl;
-        } else if (vimeoMatch) {
-            embedUrl = `https://player.vimeo.com/video/${vimeoMatch[1]}`;
+        const embedUrl = toYoutubeEmbedUrl(url);
+        if (!embedUrl) {
+            return '';
         }
 
         return [
             '<figure class="media-embed media-size-large">',
-            `<iframe src="${escapeAttribute(embedUrl)}" title="Embedded media" loading="lazy" `,
+            `<iframe src="${escapeAttribute(embedUrl)}" title="YouTube video" loading="lazy" `,
             'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" ',
-            'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>',
+            'referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation" allowfullscreen></iframe>',
             '</figure>',
         ].join('');
+    }
+
+    function insertScore(editor, mode, status) {
+        const scoreDefault = '\\title "Original Note Pattern" \\tempo 80 \\track "Piano" \\staff{score} \\tuning piano :4 C4 D4 E4 G4 | A4 G4 E4 D4 |';
+        const tabDefault = '\\title "Original Guitar Pattern" \\tempo 80 \\track "Guitar" \\staff{score tabs} \\tuning (E2 A2 D3 G3 B3 E4) :4 0.6 3.5 2.4 0.5 | 3.5 2.4 0.5 0.6 |';
+        const source = window.prompt(
+            'Enter alphaTex source. Use pitch names for notation or fret.string values for guitar tablature.',
+            mode === 'tab' ? tabDefault : scoreDefault
+        );
+        if (source === null || !source.trim()) {
+            return;
+        }
+        const caption = window.prompt('Short title for this musical example', mode === 'tab' ? 'Original guitar pattern' : 'Original note pattern');
+        if (caption === null) {
+            return;
+        }
+        const explanation = window.prompt('Explain what the learner should notice or practice', 'Play slowly, then increase the tempo while keeping each note even.');
+        if (explanation === null) {
+            return;
+        }
+
+        const html = [
+            '<figure class="llk-music-example">',
+            `<div class="llk-score-player" data-notation-mode="${mode}">`,
+            `<div class="llk-alpha-tab-score" role="img" aria-label="${escapeAttribute(caption || 'Interactive musical example')}"></div>`,
+            '<details class="llk-score-source"><summary>Show notation source</summary>',
+            `<pre class="llk-alpha-tex">${escapeText(source.trim())}</pre></details>`,
+            '<p class="llk-score-status" role="status">Loading interactive notation and playback controls.</p>',
+            '</div>',
+            `<figcaption><strong>${escapeText(caption || 'Musical example')}</strong><p>${escapeText(explanation)}</p></figcaption>`,
+            '</figure>',
+        ].join('');
+        insertMediaHtml(editor, html);
+        status.textContent = 'Musical example inserted. Save the article to preview notation and playback.';
+        syncEditorMedia(editor);
+    }
+
+    function insertChord(editor, status) {
+        const chord = window.prompt('Chord name', 'C');
+        if (chord === null) {
+            return;
+        }
+        const fingering = window.prompt('Six strings, from low E to high E. Use x for muted and 0 for open strings.', 'x32010');
+        if (fingering === null) {
+            return;
+        }
+        const normalized = fingering.trim().toLowerCase();
+        if (!/^[x0-9]{6}$/.test(normalized) || !/^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus[24]?|add[0-9]+|[0-9]+)*(?:\/[A-G](?:#|b)?)?$/i.test(chord.trim())) {
+            status.textContent = 'Enter a chord name and exactly six string positions (for example C and x32010).';
+            return;
+        }
+        insertMediaHtml(editor, `<figure class="guitar-chord" data-chord="${escapeAttribute(chord.trim())}" data-fingering="${normalized}"><figcaption>${escapeText(chord.trim())} guitar chord</figcaption><p class="diagram-fallback">String positions from low E to high E: ${normalized}</p></figure>`);
+        syncEditorMedia(editor);
+    }
+
+    function insertFretboard(editor, status) {
+        const markers = window.prompt('Fret markers as string:fret:label separated by |. Strings are 1 (high E) through 6 (low E).', '6:3:G|5:3:C|4:2:E|3:0:G');
+        if (markers === null) {
+            return;
+        }
+        const value = markers.trim();
+        if (!/^(?:[1-6]:(?:0|[1-9]|1[0-9]|2[0-4])(?::[A-Za-z0-9#b+-]{1,12})?)(?:\|[1-6]:(?:0|[1-9]|1[0-9]|2[0-4])(?::[A-Za-z0-9#b+-]{1,12})?)*$/.test(value)) {
+            status.textContent = 'Use markers such as 6:3:G|5:3:C, with string numbers 1 to 6 and fret numbers 0 to 24.';
+            return;
+        }
+        insertMediaHtml(editor, `<figure class="guitar-fretboard" data-markers="${escapeAttribute(value)}"><figcaption>Guitar fretboard notes</figcaption><p class="diagram-fallback">Fret markers: ${escapeText(value)}</p></figure>`);
+        syncEditorMedia(editor);
+    }
+
+    function insertCallout(editor, kind) {
+        const isPractice = kind === 'practice';
+        const title = window.prompt(isPractice ? 'Practice callout title' : 'Music term or theory concept', isPractice ? 'Practice exercise' : 'Musical idea');
+        if (title === null) {
+            return;
+        }
+        const body = window.prompt(isPractice ? 'Practice instructions' : 'Definition or explanation');
+        if (body === null || !body.trim()) {
+            return;
+        }
+        const tag = isPractice ? 'practice-callout' : 'theory-callout';
+        insertMediaHtml(editor, `<aside class="${tag}"><h3>${escapeText(title)}</h3><p>${escapeText(body.trim())}</p></aside>`);
+        syncEditorMedia(editor);
+    }
+
+    function insertTable(editor, status) {
+        const rawRows = window.prompt('Enter a table. Put the header first, then one row per line. Separate cells with |.', 'Beat | Count\n1 | Downbeat\n2 | Second beat\n3 | Third beat\n4 | Fourth beat');
+        if (rawRows === null) {
+            return;
+        }
+        const rows = rawRows.split(/\r?\n/).map((line) => line.split('|').map((cell) => cell.trim())).filter((row) => row.some(Boolean));
+        if (rows.length < 2 || rows.some((row) => row.length !== rows[0].length) || rows[0].length > 8 || rows.length > 30) {
+            status.textContent = 'A table needs a header and rows with the same number of cells (up to 8 columns and 30 rows).';
+            return;
+        }
+        const head = rows[0].map((cell) => `<th scope="col">${escapeText(cell)}</th>`).join('');
+        const body = rows.slice(1).map((row) => `<tr>${row.map((cell) => `<td>${escapeText(cell)}</td>`).join('')}</tr>`).join('');
+        insertMediaHtml(editor, `<div class="responsive-table"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
+        syncEditorMedia(editor);
+    }
+
+    function insertMath(editor) {
+        const expression = window.prompt('Enter a TeX expression for inline math or a music-related formula');
+        if (expression && expression.trim()) {
+            insertHtml(editor, `<span class="math-inline">\\(${escapeText(expression.trim())}\\)</span>`);
+            syncEditorMedia(editor);
+        }
     }
 
     function initEditor(textarea) {
@@ -155,6 +268,8 @@
 
         const toolbar = document.createElement('div');
         toolbar.className = 'llk-editor-toolbar';
+        toolbar.setAttribute('role', 'toolbar');
+        toolbar.setAttribute('aria-label', 'Article content components');
 
         const editor = document.createElement('div');
         editor.className = 'llk-editor-canvas';
@@ -168,7 +283,7 @@
 
         const fileInput = document.createElement('input');
         fileInput.type = 'file';
-        fileInput.accept = 'image/*,audio/*';
+        fileInput.accept = 'image/png,image/jpeg,image/gif,image/webp,audio/mpeg,audio/ogg,audio/wav,audio/webm,application/pdf';
         fileInput.hidden = true;
         let selectedMedia = null;
 
@@ -199,12 +314,25 @@
                     exec('createLink', url);
                 }
             }),
-            createButton('Image/Audio', 'Upload image or audio', () => fileInput.click()),
-            createButton('Video', 'Embed YouTube, Vimeo, or iframe URL', () => {
-                const url = window.prompt('Paste a YouTube, Vimeo, or embed URL');
-                insertMediaHtml(editor, wrapEmbedUrl(url));
+            createButton('Image / Audio / PDF', 'Upload an image, audio example, backing track, or PDF exercise', () => fileInput.click()),
+            createButton('Score', 'Insert standard notation with playback controls', () => insertScore(editor, 'score', status)),
+            createButton('Guitar tab', 'Insert guitar tablature with playback controls', () => insertScore(editor, 'tab', status)),
+            createButton('Chord', 'Insert a guitar chord diagram', () => insertChord(editor, status)),
+            createButton('Fretboard', 'Insert guitar fretboard markers', () => insertFretboard(editor, status)),
+            createButton('YouTube', 'Embed a YouTube video using privacy-enhanced mode', () => {
+                const url = window.prompt('Paste a YouTube watch, shorts, or share URL');
+                const embed = wrapEmbedUrl(url);
+                if (!embed) {
+                    status.textContent = 'Enter a valid YouTube URL to insert a video.';
+                    return;
+                }
+                insertMediaHtml(editor, embed);
                 syncTextarea();
             }),
+            createButton('Practice', 'Insert a practice instruction callout', () => insertCallout(editor, 'practice')),
+            createButton('Theory', 'Insert a music term or theory callout', () => insertCallout(editor, 'theory')),
+            createButton('Table', 'Insert a responsive table', () => insertTable(editor, status)),
+            createButton('Math', 'Insert a TeX mathematical expression', () => insertMath(editor)),
             createButton('Small', 'Make selected media small', () => applyMediaSize(editor, 'small', selectedMedia)),
             createButton('Medium', 'Make selected media medium', () => applyMediaSize(editor, 'medium', selectedMedia)),
             createButton('Large', 'Make selected media large', () => applyMediaSize(editor, 'large', selectedMedia)),
@@ -231,9 +359,20 @@
             uploadMedia(file)
                 .then((data) => {
                     if (data.type === 'audio') {
-                        insertMediaHtml(editor, `<figure class="media-size-large"><audio controls src="${escapeAttribute(data.location)}"></audio></figure>`);
+                        const title = window.prompt('Audio caption or exercise name', file.name.replace(/\.[^.]+$/, ''));
+                        if (title !== null) {
+                            insertMediaHtml(editor, `<figure class="llk-audio-example media-size-large"><audio controls preload="none" src="${escapeAttribute(data.location)}"></audio><figcaption>${escapeText(title)}</figcaption><p><a href="${escapeAttribute(data.download)}" download>Download audio exercise</a></p></figure>`);
+                        }
+                    } else if (data.type === 'document') {
+                        const title = window.prompt('Practice download label', file.name.replace(/\.[^.]+$/, ''));
+                        if (title !== null) {
+                            insertMediaHtml(editor, `<div class="practice-download"><a href="${escapeAttribute(data.download)}" download>${escapeText(title || 'Download practice exercise (PDF)')}</a></div>`);
+                        }
                     } else {
-                        insertMediaHtml(editor, `<figure class="media-size-large"><img src="${escapeAttribute(data.location)}" alt=""></figure>`);
+                        const alt = window.prompt('Describe this image for readers using a screen reader', file.name.replace(/\.[^.]+$/, ''));
+                        if (alt !== null) {
+                            insertMediaHtml(editor, `<figure class="media-size-large"><img src="${escapeAttribute(data.location)}" alt="${escapeAttribute(alt)}"></figure>`);
+                        }
                     }
                     status.textContent = 'Uploaded.';
                     syncTextarea();
