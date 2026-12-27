@@ -56,7 +56,7 @@
       </a>
       <nav class="nav-menu" id="nav-menu" aria-label="Main navigation">
         <ul>
-          <li><a href="{% url 'blog:post_list' %}"{% if request.resolver_match.namespace == 'blog' %} aria-current="page"{% endif %}>Learn</a></li>
+          <li><a href="{% url 'learn' %}"{% if request.resolver_match.url_name == 'learn' or request.resolver_match.url_name == 'learning_path' or request.resolver_match.namespace == 'blog' %} aria-current="page"{% endif %}>Learn</a></li>
           <li><a href="{% url 'courses' %}"{% if request.resolver_match.url_name == 'courses' %} aria-current="page"{% endif %}>Courses</a></li>
           <li><a href="{% url 'home' %}#tools">Tools</a></li>
           <li><a href="{% url 'home' %}#repertoire">Repertoire</a></li>
@@ -88,7 +88,7 @@
         <p>Music education, performance, and services from Chicago.</p>
       </div>
       <nav class="footer__nav" aria-label="Footer navigation">
-        <a href="{% url 'blog:post_list' %}">Learn</a>
+        <a href="{% url 'learn' %}">Learn</a>
         <a href="{% url 'courses' %}">Courses</a>
         <a href="{% url 'services' %}">Services</a>
         <a href="{% url 'home' %}#contact">Contact</a>

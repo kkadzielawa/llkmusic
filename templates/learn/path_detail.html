@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<section class="learning-path-detail section-pad">
+    <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <ol>{% for crumb in breadcrumbs %}<li>{% if crumb.url %}<a href="{{ crumb.url }}">{{ crumb.title }}</a>{% else %}<span aria-current="page">{{ crumb.title }}</span>{% endif %}</li>{% endfor %}</ol>
+        </nav>
+        <header class="learning-path-detail__header">
+            <p class="eyebrow">{{ learning_path.subject.name }} learning path</p>
+            <h1>{{ learning_path.title }}</h1>
+            {% if learning_path.summary %}<p class="learning-path-detail__summary">{{ learning_path.summary }}</p>{% endif %}
+            {% if learning_path.description %}<div class="learning-path-detail__description">{{ learning_path.description|linebreaks }}</div>{% endif %}
+            <p class="learning-path-detail__count">{{ lesson_links|length }} published lesson{{ lesson_links|length|pluralize }}</p>
+        </header>
+
+        {% if lesson_links %}
+        <ol class="path-lesson-list">
+            {% for lesson_link in lesson_links %}
+            <li class="path-lesson-card">
+                <span class="path-lesson-card__number" aria-label="Lesson {{ forloop.counter }}">{{ forloop.counter|stringformat:"02d" }}</span>
+                <div class="path-lesson-card__content">
+                    <div class="lesson-result-card__meta">
+                        {% if lesson_link.post.difficulty %}<span>{{ lesson_link.post.get_difficulty_display }}</span>{% endif %}
+                        {% if lesson_link.post.estimated_reading_minutes %}<span>{{ lesson_link.post.estimated_reading_minutes }} min read</span>{% endif %}
+                        {% if lesson_link.post.estimated_practice_minutes %}<span>{{ lesson_link.post.estimated_practice_minutes }} min practice</span>{% endif %}
+                    </div>
+                    <h2><a href="{{ lesson_link.post.get_absolute_url }}?path={{ learning_path.slug|urlencode }}">{{ lesson_link.post.title }}</a></h2>
+                    <p>{{ lesson_link.post.get_body_excerpt }}</p>
+                    {% if lesson_link.post.learning_objective_list %}<ul class="path-lesson-objectives">{% for objective in lesson_link.post.learning_objective_list|slice:":3" %}<li>{{ objective }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+                <a class="text-link" href="{{ lesson_link.post.get_absolute_url }}?path={{ learning_path.slug|urlencode }}">Open lesson <span aria-hidden="true">→</span></a>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <div class="content-empty-state">
+            <span class="empty-state-mark" aria-hidden="true">♪</span>
+            <div><h2>No published lessons in this path yet</h2><p>When lessons are published and ordered in the admin, they’ll appear here.</p></div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock content %}

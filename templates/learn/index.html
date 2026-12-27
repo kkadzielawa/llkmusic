@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<section class="learn-hero">
+    <div class="container">
+        <p class="eyebrow">Learn with LLKMusic</p>
+        <h1>Build musicianship, one connected idea at a time.</h1>
+        <p class="learn-hero__lead">Follow an ordered path through published lessons, or search the library by subject and difficulty. Theory, listening, and playing belong together.</p>
+    </div>
+</section>
+
+<section class="learn-paths section-pad" aria-labelledby="learning-paths-heading">
+    <div class="container">
+        <div class="section-heading-row">
+            <div class="section-heading">
+                <p class="eyebrow">Guided study</p>
+                <h2 id="learning-paths-heading">Learning paths</h2>
+                <p>Lessons appear in sequence as paths are published.</p>
+            </div>
+        </div>
+        {% if learning_paths %}
+        <div class="learning-path-grid">
+            {% for path in learning_paths %}
+            <article class="learning-path-card">
+                <div class="learning-path-card__meta"><span>{{ path.subject.name }}</span><span>{{ path.published_lesson_count }} lesson{{ path.published_lesson_count|pluralize }}</span></div>
+                <h3><a href="{{ path.get_absolute_url }}">{{ path.title }}</a></h3>
+                {% if path.summary %}<p>{{ path.summary }}</p>{% elif path.description %}<p>{{ path.description|truncatewords:28 }}</p>{% elif not path.published_lesson_count %}<p class="learning-path-card__empty">This path is ready for its first published lesson.</p>{% endif %}
+                {% if path.lesson_links.all %}
+                <ol class="learning-path-card__preview">
+                    {% for lesson_link in path.lesson_links.all|slice:":3" %}<li>{{ lesson_link.post.title }}</li>{% endfor %}
+                </ol>
+                {% endif %}
+                <a class="text-link" href="{{ path.get_absolute_url }}">View learning path <span aria-hidden="true">→</span></a>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="content-empty-state learning-empty-state">
+            <span class="empty-state-mark" aria-hidden="true">♪</span>
+            <div><h3>No learning paths are published yet</h3><p>Published paths will appear here with their lesson order and prerequisites.</p></div>
+        </div>
+        {% endif %}
+
+        <div class="subject-browser" aria-labelledby="subject-browser-heading">
+            <h3 id="subject-browser-heading">Browse subjects</h3>
+            <div class="subject-chip-list">
+                {% for subject in subjects %}<a href="?subject={{ subject.slug }}#lessons">{{ subject.name }}</a>{% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="lesson-library section-pad" id="lessons" aria-labelledby="lesson-library-heading">
+    <div class="container">
+        <div class="section-heading-row">
+            <div class="section-heading">
+                <p class="eyebrow">Published educational content</p>
+                <h2 id="lesson-library-heading">Lesson library</h2>
+                <p>Search published lessons and narrow the list by subject or difficulty.</p>
+            </div>
+        </div>
+        {% include 'blog/_lesson_filters.html' %}
+        {% if lessons %}
+        <div class="lesson-result-list">
+            {% for lesson in lessons %}
+            <article class="lesson-result-card">
+                <div class="lesson-result-card__main">
+                    <div class="lesson-result-card__meta">
+                        {% if lesson.subject %}<span>{{ lesson.subject.name }}</span>{% endif %}
+                        {% if lesson.difficulty %}<span>{{ lesson.get_difficulty_display }}</span>{% endif %}
+                        {% if lesson.estimated_reading_minutes %}<span>{{ lesson.estimated_reading_minutes }} min read</span>{% endif %}
+                        {% if lesson.estimated_practice_minutes %}<span>{{ lesson.estimated_practice_minutes }} min practice</span>{% endif %}
+                    </div>
+                    <h3><a href="{{ lesson.get_absolute_url }}">{{ lesson.title }}</a></h3>
+                    <p>{{ lesson.get_body_excerpt }}</p>
+                </div>
+                <a class="text-link" href="{{ lesson.get_absolute_url }}">Read lesson <span aria-hidden="true">→</span></a>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="content-empty-state">
+            <span class="empty-state-mark" aria-hidden="true">♪</span>
+            <div>
+                {% if has_lesson_filters %}<h3>No published lessons match these filters</h3><p>Clear a filter or try a broader search.</p>
+                {% else %}<h3>No published lessons yet</h3><p>Lessons will appear here after they are published in the admin.</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+        {% if is_paginated %}
+        <nav class="blog-pagination" aria-label="Lesson library pages">
+            {% if page_obj.has_previous %}<a class="btn btn-outline-dark" href="?q={{ search_query|urlencode }}&amp;subject={{ selected_subject|urlencode }}&amp;difficulty={{ selected_difficulty|urlencode }}&amp;page={{ page_obj.previous_page_number }}#lessons">Previous</a>{% endif %}
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}<a class="btn btn-outline-dark" href="?q={{ search_query|urlencode }}&amp;subject={{ selected_subject|urlencode }}&amp;difficulty={{ selected_difficulty|urlencode }}&amp;page={{ page_obj.next_page_number }}#lessons">Next</a>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</section>
+{% endblock content %}

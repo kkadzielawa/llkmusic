@@ -98,6 +98,7 @@ class HomePageView(SEOContextMixin, FormView):
 
     def get_json_ld(self):
         home_url = f'{settings.SITE_URL}{reverse("home")}'
+        learn_url = f'{settings.SITE_URL}{reverse("learn")}'
         blog_url = f'{settings.SITE_URL}{reverse("blog:post_list")}'
         courses_url = f'{settings.SITE_URL}{reverse("courses")}'
         services_url = f'{settings.SITE_URL}{reverse("services")}'
@@ -169,7 +170,8 @@ class HomePageView(SEOContextMixin, FormView):
                         'url': url,
                     }
                     for name, url in [
-                        ('Learn', blog_url),
+                        ('Learn', learn_url),
+                        ('All Lessons', blog_url),
                         ('Courses', courses_url),
                         ('Tools', f'{home_url}#tools'),
                         ('Repertoire', f'{home_url}#repertoire'),
