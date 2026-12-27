@@ -2124,3 +2124,112 @@ footer { height: auto; border: 0; background: #0a2038; color: #fff; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 }
+
+/* Musician profile and published performance portfolio */
+.portfolio-hero, .page-hero { background: linear-gradient(120deg,#0d2845 0%,#12375b 72%,#14556b 100%); color: #fff; }
+.portfolio-hero .eyebrow, .page-hero .eyebrow { color: #70dbe1; }
+.portfolio-hero__layout { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(260px,.7fr); align-items: center; gap: clamp(40px,8vw,112px); }
+.portfolio-hero__copy { max-width: 720px; }
+.portfolio-hero h1, .page-hero h1 { margin: 0; color: #fff; font-size: clamp(2.5rem,5vw,4.25rem); line-height: 1.05; letter-spacing: -.045em; }
+.portfolio-hero__lead, .page-hero__lead { margin: 20px 0 0; color: rgba(255,255,255,.88); font-size: clamp(1.08rem,1.7vw,1.27rem); }
+.portfolio-hero__copy > p:not(.eyebrow) { color: rgba(255,255,255,.76); }
+.portfolio-hero .breadcrumbs a, .portfolio-hero .breadcrumbs [aria-current="page"], .page-hero .breadcrumbs a, .page-hero .breadcrumbs [aria-current="page"] { color: #e4f9fa; }
+.portfolio-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 25px; }
+.portfolio-actions .btn-primary { background: #70dbe1; color: #092b40; }
+.portfolio-actions .btn-outline-dark { border-color: rgba(255,255,255,.55); color: #fff; }
+.profile-portrait { max-width: 410px; justify-self: end; margin: 0; }
+.profile-portrait img { display: block; width: 100%; aspect-ratio: 1; border: 5px solid rgba(255,255,255,.18); border-radius: 18px; object-fit: cover; box-shadow: 0 22px 50px rgba(0,0,0,.22); }
+.profile-portrait figcaption { margin-top: 12px; color: rgba(255,255,255,.72); font-size: .83rem; text-align: center; }
+.profile-details { background: #f3f6f8; }
+.profile-details__grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.profile-detail-card { padding: clamp(22px,3vw,32px); border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+.profile-detail-card--philosophy { background: #0d2845; color: #fff; }
+.profile-detail-card--philosophy .eyebrow { color: #70dbe1; }
+.profile-detail-card--philosophy h2 { color: #fff; }
+.profile-detail-card h2 { margin: 0 0 13px; font-size: clamp(1.45rem,2.5vw,1.9rem); }
+.profile-detail-card h3 { margin: 17px 0 8px; font-size: .91rem; }
+.profile-detail-card p:last-child { margin-bottom: 0; }
+.profile-detail-card--philosophy p:not(.eyebrow) { color: rgba(255,255,255,.78); }
+.profile-detail-card--philosophy .text-link { color: #8be5e9; }
+.profile-tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.profile-tag-list li { padding: 6px 11px; border-radius: 999px; background: #eaf1f5; color: #173854; font-size: .86rem; font-weight: 650; }
+.profile-links-section { background: #fff; }
+.profile-links-section__inner { display: flex; align-items: center; justify-content: space-between; gap: 25px; }
+.profile-links-section h2 { margin: 0; }
+.profile-link-list { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.profile-link-list a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 15px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+.profile-link-list a:hover { background: #f3f7f9; }
+.page-hero { padding-top: 52px; padding-bottom: 64px; }
+.page-hero__inner { max-width: 900px; }
+.page-hero__lead { max-width: 720px; }
+.performance-list-section { background: #f3f6f8; }
+.performance-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; margin: 0 0 29px; padding: 19px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
+.performance-filters .form-control { min-width: min(230px,100%); margin: 0; }
+.performance-filters select { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #cdd8e1; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; }
+.performance-filters .btn { min-height: 44px; }
+.performance-filters .text-link { min-height: 44px; align-items: center; }
+.performance-grid { align-items: stretch; }
+.performance-card__media { display: block; overflow: hidden; background: #dce5eb; }
+.performance-card__media .content-card__image { display: block; height: auto; aspect-ratio: 16/9; transition: transform .2s ease; }
+.performance-card__media:hover .content-card__image { transform: scale(1.025); }
+.performance-card-placeholder { display: grid; width: 100%; min-height: 190px; aspect-ratio: 16/9; place-items: center; background: linear-gradient(145deg,#e9f0f3,#d7e4e9); color: #1c6075; }
+.performance-card-placeholder span { display: grid; width: 52px; height: 52px; place-items: center; border: 1px solid rgba(28,96,117,.25); border-radius: 50%; font-size: 1.25rem; }
+.performance-card h2, .performance-feature-card h3 { margin: 0 0 10px; font-size: 1.24rem; }
+.performance-card h2 a { color: var(--ink); }
+.performance-card h2 a:hover { color: var(--accent-ink); }
+.performance-card__instruments { color: #617387; font-size: .84rem !important; }
+.performance-card__body { min-height: 210px; }
+.performance-feature-grid { margin-top: 12px; }
+.performance-feature-card .performance-card-placeholder { min-height: 150px; }
+.performance-section__heading { align-items: flex-end; }
+.performance-section__heading p:not(.eyebrow) { margin-bottom: 0; }
+.performance-section__heading > .text-link, .performance-section__channel .text-link { color: #8be5e9; }
+.performance-section__channel { margin-top: 22px; text-align: right; }
+.performance-empty-state { color: var(--ink); }
+.performance-empty-state h2, .performance-empty-state h3 { color: var(--ink); }
+.performance-empty-state p { color: #5d6c7a; }
+.performance-empty-state .btn { background: #fff; color: var(--accent-ink); }
+.performance-detail__header { background: #f3f6f8; }
+.performance-detail__header-inner { max-width: 900px; }
+.performance-detail__header h1 { margin: 0; color: var(--ink); font-size: clamp(2.3rem,5vw,3.8rem); line-height: 1.08; letter-spacing: -.04em; }
+.performance-detail__header .eyebrow { color: var(--accent-ink); }
+.performance-detail__description { max-width: 760px; margin-top: 16px; color: #46596c; font-size: 1.05rem; }
+.performance-detail__description p:last-child { margin-bottom: 0; }
+.performance-metadata { display: flex; flex-wrap: wrap; gap: 18px 34px; margin: 26px 0 0; }
+.performance-metadata > div { min-width: 140px; }
+.performance-metadata dt { margin-bottom: 4px; color: #637588; font-size: .74rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.performance-metadata dd { margin: 0; color: var(--ink); font-weight: 650; }
+.performance-metadata dd span { color: #637588; font-weight: 450; }
+.performance-player-section { padding: clamp(34px,5vw,60px) 0; background: #fff; }
+.video-frame { position: relative; width: min(100%,980px); aspect-ratio: 16/9; overflow: hidden; margin: 0 auto; border-radius: 12px; background: #081c2f; box-shadow: 0 14px 35px rgba(12,38,61,.13); }
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.audio-player { width: min(100%,780px); margin: 28px auto 0; padding: 22px; border: 1px solid var(--line); border-radius: 10px; background: #f7f9fa; }
+.audio-player h2 { margin: 0 0 13px; font-size: 1.15rem; }
+.audio-player audio { display: block; width: 100%; min-height: 42px; }
+.audio-player .text-link { margin-top: 13px; }
+.performance-detail__still { display: block; width: min(100%,980px); max-height: 70vh; margin: 0 auto; border-radius: 12px; object-fit: contain; }
+.related-learning { background: #f3f6f8; }
+.related-learning h2 { margin: 0 0 18px; }
+.related-lesson-list { display: grid; gap: 10px; max-width: 800px; margin: 0; padding: 0; list-style: none; }
+.related-lesson-list a { display: flex; align-items: center; justify-content: space-between; gap: 15px; min-height: 54px; padding: 13px 17px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+.related-lesson-list a:hover { border-color: #98b3c1; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 28px; color: #52677b; font-size: .9rem; }
+.pagination a { color: var(--accent-ink); font-weight: 700; }
+
+@media (max-width: 700px) {
+    .portfolio-hero__layout { grid-template-columns: 1fr; gap: 30px; }
+    .profile-portrait { width: min(100%,390px); justify-self: start; }
+    .profile-details__grid { grid-template-columns: 1fr; }
+    .profile-links-section__inner { align-items: flex-start; flex-direction: column; }
+    .performance-filters { align-items: stretch; flex-direction: column; padding: 15px; }
+    .performance-filters .form-control { width: 100%; }
+    .performance-filters .btn { width: 100%; }
+    .performance-section__channel { text-align: left; }
+    .performance-metadata { gap: 15px 22px; }
+    .performance-card__body { min-height: 0; }
+    .performance-section__heading { align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .performance-card__media .content-card__image { transition: none; }
+}

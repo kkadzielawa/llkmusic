@@ -3,6 +3,7 @@ from django.db import OperationalError, connection
 from django.urls import reverse
 
 from blog.models import LearningPath, Post
+from pages.models import Performance
 
 
 class StaticViewSitemap(Sitemap):
@@ -11,8 +12,10 @@ class StaticViewSitemap(Sitemap):
     def items(self):
         return [
             {'name': 'home', 'priority': 1.0, 'changefreq': 'weekly'},
+            {'name': 'about', 'priority': 0.7, 'changefreq': 'monthly'},
             {'name': 'learn', 'priority': 0.9, 'changefreq': 'weekly'},
             {'name': 'blog:post_list', 'priority': 0.9, 'changefreq': 'weekly'},
+            {'name': 'performances', 'priority': 0.8, 'changefreq': 'weekly'},
             {'name': 'courses', 'priority': 0.8, 'changefreq': 'monthly'},
             {'name': 'services', 'priority': 0.8, 'changefreq': 'monthly'},
         ]
@@ -56,6 +59,23 @@ class LearningPathSitemap(Sitemap):
             return LearningPath.objects.filter(published=True, subject__is_active=True)
         except OperationalError:
             return LearningPath.objects.none()
+
+    def lastmod(self, obj):
+        return obj.updated_at
+
+
+class PerformanceSitemap(Sitemap):
+    protocol = 'https'
+    changefreq = 'monthly'
+    priority = 0.7
+
+    def items(self):
+        try:
+            if Performance._meta.db_table not in connection.introspection.table_names():
+                return Performance.objects.none()
+            return Performance.objects.filter(published=True)
+        except OperationalError:
+            return Performance.objects.none()
 
     def lastmod(self, obj):
         return obj.updated_at
