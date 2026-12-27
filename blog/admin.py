@@ -1,7 +1,10 @@
 from django import forms
 from django.contrib import admin
 from django.db.models import Count, Q
+from django.urls import reverse
+from django.utils.html import format_html
 
+from .content import clean_article_html
 from .models import LearningPath, LearningPathLesson, Post, Subject
 
 
@@ -9,8 +12,9 @@ class PostAdminForm(forms.ModelForm):
     body = forms.CharField(
         widget=forms.Textarea(attrs={'class': 'rich-blog-editor'}),
         help_text=(
-            'Use the editor toolbar to add images, embedded videos, audio, '
-            'links, tables, and formatted sections.'
+            'Use the editor toolbar for notation and guitar tabs, chord and '
+            'fretboard diagrams, audio, downloads, YouTube, callouts, tables, '
+            'and formatted sections. Musical notation uses alphaTex.'
         ),
     )
 
@@ -21,6 +25,9 @@ class PostAdminForm(forms.ModelForm):
     class Media:
         css = {'all': ('css/blog-editor.css',)}
         js = ('js/blog-editor.js',)
+
+    def clean_body(self):
+        return clean_article_html(self.cleaned_data['body'])
 
 
 class LearningPathLessonForPathInline(admin.TabularInline):
@@ -52,9 +59,9 @@ class PostAdmin(admin.ModelAdmin):
     ordering = ('-created_at',)
     filter_horizontal = ('prerequisites', 'related_lessons')
     exclude = ('learning_paths',)
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'preview_link')
     fieldsets = (
-        (None, {'fields': ('title', 'slug', 'author', 'body', 'featured_image', 'published')}),
+        (None, {'fields': ('title', 'slug', 'author', 'body', 'featured_image', 'published', 'preview_link')}),
         ('Learning metadata', {
             'fields': (
                 'subject', 'difficulty', 'estimated_reading_minutes',
@@ -69,6 +76,13 @@ class PostAdmin(admin.ModelAdmin):
     @admin.display(description='Author')
     def display_author(self, obj):
         return obj.get_author_display_name()
+
+    @admin.display(description='Draft preview')
+    def preview_link(self, obj):
+        if not obj or not obj.pk:
+            return 'Save the post to preview it.'
+        url = reverse('blog_post_preview', kwargs={'slug': obj.slug})
+        return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">Open staff preview</a>', url)
 
 
 @admin.register(LearningPath)

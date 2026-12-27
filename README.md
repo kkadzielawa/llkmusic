@@ -59,6 +59,24 @@ python manage.py runserver
 - The migration seeds the initial subject names. It does not create empty sample paths or assign existing posts to subjects; make those editorial choices in admin before publishing a path.
 - A path can be published before it has lessons. Its public page will explain that no published lessons are available yet.
 
+## Rich lesson authoring
+
+Blog post bodies remain compatible with the existing HTML article field and `/blog/<slug>/` URLs. In Django admin, the article toolbar adds reusable components for notation, guitar tablature, chord and fretboard diagrams, audio and PDF uploads, YouTube embeds, practice and theory callouts, responsive tables, and TeX math.
+
+- Notation and tablature use alphaTex text stored with the article. On the public article page, alphaTab renders the score and supplies play/pause, stop, playback speed, and loop controls. The score source remains available in a disclosure for accessibility and troubleshooting.
+- Chord diagrams accept six string positions from low E to high E (for example `x32010`). Fretboard markers use `string:fret:label` entries separated by `|` (for example `6:3:G|5:3:C`).
+- Staff users can upload PNG, JPEG, GIF, WebP, MP3, OGG, WAV, WebM, or PDF files up to 16 MB. Upload checks inspect file signatures; images are decoded and dimension checked. PDF and audio downloads are delivered as attachments with `nosniff`.
+- Video authoring accepts YouTube links only and emits a privacy-enhanced embed. Server rendering sanitizes saved and legacy HTML, strips scripts and event handlers, and limits iframe hosts to YouTube and Vimeo.
+- alphaTab is pinned to 1.9.0 (MPL-2.0). Its bundled Sonivox sound font is Apache-2.0. MathJax 3.2.2 is loaded only on articles that contain TeX delimiters. No additional Python package is required.
+
+Create the local draft demonstration article with:
+
+```bash
+python manage.py create_rich_article_demo
+```
+
+The command creates an unpublished post at the slug `rich-content-component-demo` and local audio/PDF demo assets. If the database has no user yet, it creates an inactive, non-login demo author for the draft. It refuses to overwrite a published post at that slug and does not publish anything. Open the draft in Django admin and choose **Open staff preview** to see its rendered components. The public URL correctly returns 404 until an admin explicitly publishes it.
+
 ## Production
 
 Use `docker-compose.prod.yml` on the DigitalOcean droplet with a populated `.env`:

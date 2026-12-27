@@ -1,11 +1,15 @@
+import re
+
 from django.conf import settings
 from django.db import OperationalError, connection
 from django.db.models import Count, Prefetch, Q
 from django.urls import reverse
 from django.utils.html import strip_tags
+from django.utils.safestring import mark_safe
 from django.utils.text import Truncator
 from django.views.generic import ListView, DetailView
 from llkmusic.structured_data import serialize_json_ld
+from .content import clean_article_html
 from .models import LearningPath, LearningPathLesson, Post, Subject
 
 
@@ -229,6 +233,14 @@ class PostDetailView(DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        article_body_html = clean_article_html(self.object.body)
+        context['article_body_html'] = mark_safe(article_body_html)
+        context['has_music_notation'] = 'llk-score-player' in article_body_html
+        context['has_music_components'] = any(
+            component in article_body_html
+            for component in ('llk-score-player', 'guitar-chord', 'guitar-fretboard')
+        )
+        context['has_math'] = bool(re.search(r'\\(?:\(|\[)', self.object.body or ''))
         body_text = ' '.join(strip_tags(self.object.body or '').split())
         description = Truncator(body_text).chars(160, truncate='...')
         if not description:
@@ -334,4 +346,17 @@ class PostDetailView(DetailView):
         if self.object.estimated_reading_minutes:
             article_json_ld['timeRequired'] = f'PT{self.object.estimated_reading_minutes}M'
         context['json_ld'] = serialize_json_ld(article_json_ld)
+        return context
+
+
+class PostPreviewView(PostDetailView):
+    """Staff-only preview that renders drafts without changing publication state."""
+
+    def get_queryset(self):
+        return Post.objects.select_related('author', 'subject')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['robots_content'] = 'noindex, nofollow'
+        context['page_title'] = f'Draft preview: {self.object.title} | LLKMusic'
         return context
