@@ -13,8 +13,10 @@ from django.urls import reverse
 from django.templatetags.static import static
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
+from django.utils.html import strip_tags
+from django.utils.text import Truncator
 from django.views import View
-from django.views.generic import FormView, TemplateView
+from django.views.generic import DetailView, FormView, ListView, TemplateView
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -27,7 +29,7 @@ from .abuse import (
 )
 from .catalog import MAX_CART_QUANTITY
 from .forms import CheckoutForm, ContactForm
-from .models import Course, Order, OrderItem
+from .models import AboutProfile, Course, Order, OrderItem, Performance
 
 
 logger = logging.getLogger(__name__)
@@ -94,6 +96,12 @@ class HomePageView(SEOContextMixin, FormView):
         except OperationalError:
             # Keep the public homepage available during a fresh or partial setup.
             context['featured_posts'] = []
+        try:
+            context['featured_performances'] = list(
+                Performance.objects.filter(published=True, featured=True)[:3]
+            )
+        except OperationalError:
+            context['featured_performances'] = []
         return context
 
     def get_json_ld(self):
@@ -102,6 +110,8 @@ class HomePageView(SEOContextMixin, FormView):
         blog_url = f'{settings.SITE_URL}{reverse("blog:post_list")}'
         courses_url = f'{settings.SITE_URL}{reverse("courses")}'
         services_url = f'{settings.SITE_URL}{reverse("services")}'
+        performances_url = f'{settings.SITE_URL}{reverse("performances")}'
+        about_url = f'{settings.SITE_URL}{reverse("about")}'
         person_id = f'{home_url}#konrad-kadzielawa'
         organization_id = f'{home_url}#organization'
         return {
@@ -175,9 +185,9 @@ class HomePageView(SEOContextMixin, FormView):
                         ('Courses', courses_url),
                         ('Tools', f'{home_url}#tools'),
                         ('Repertoire', f'{home_url}#repertoire'),
-                        ('Performances', f'{home_url}#performances'),
+                        ('Performances', performances_url),
                         ('Services', services_url),
-                        ('About', f'{home_url}#about'),
+                        ('About', about_url),
                         ('Contact', f'{home_url}#contact'),
                     ]
                 ],
@@ -253,6 +263,164 @@ class HomePageView(SEOContextMixin, FormView):
             form.refresh_submission_token()
         messages.error(self.request, 'Please fix the highlighted fields and try again.')
         return super().form_invalid(form)
+
+
+class AboutPageView(SEOContextMixin, TemplateView):
+    template_name = 'about.html'
+    page_title = 'About Konrad Kadzielawa | LLKMusic'
+    page_description = (
+        'Meet Konrad Kadzielawa, a Chicago-based blues and jazz musician, and learn '
+        'about the first-principles approach behind LLKMusic.'
+    )
+    og_type = 'profile'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        profile = AboutProfile.objects.first()
+        context['profile'] = profile or AboutProfile()
+        if profile and profile.portrait:
+            context['og_image'] = f'{settings.SITE_URL}{profile.portrait.url}'
+        else:
+            context['og_image'] = f'{settings.SITE_URL}{static("img/personal_photo.png")}'
+        return context
+
+    def get_json_ld(self):
+        profile = AboutProfile.objects.first() or AboutProfile()
+        about_url = f'{settings.SITE_URL}{reverse("about")}'
+        image_url = (
+            f'{settings.SITE_URL}{profile.portrait.url}' if profile.portrait
+            else f'{settings.SITE_URL}{static("img/personal_photo.png")}'
+        )
+        return {
+            '@context': 'https://schema.org',
+            '@type': 'Person',
+            'name': profile.name,
+            'description': ' '.join(filter(None, [profile.biography, profile.musical_background])),
+            'url': about_url,
+            'image': image_url,
+            'sameAs': [url for _, url in profile.profile_links],
+            'knowsAbout': profile.genre_list + profile.instrument_list,
+        }
+
+
+class PerformancesPageView(SEOContextMixin, ListView):
+    template_name = 'performances/index.html'
+    context_object_name = 'performances'
+    page_title = 'Performances | LLKMusic'
+    page_description = (
+        'Watch and listen to published blues, jazz, acoustic, improvisation, and band '
+        'performances from LLKMusic.'
+    )
+    paginate_by = 12
+
+    def get_queryset(self):
+        queryset = Performance.objects.filter(published=True)
+        genre = self.request.GET.get('genre', '').strip()
+        kind = self.request.GET.get('type', '').strip()
+        if genre and Performance.objects.filter(published=True, genre__iexact=genre).exists():
+            queryset = queryset.filter(genre__iexact=genre)
+            self.selected_genre = genre
+        else:
+            self.selected_genre = ''
+        valid_types = {choice[0] for choice in Performance.PERFORMANCE_TYPE_CHOICES}
+        self.selected_type = kind if kind in valid_types else ''
+        if self.selected_type:
+            queryset = queryset.filter(performance_type=self.selected_type)
+        return queryset.prefetch_related('educational_articles')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['genres'] = list(
+            Performance.objects.filter(published=True).exclude(genre='')
+            .order_by('genre').values_list('genre', flat=True).distinct()
+        )
+        context['performance_types'] = Performance.PERFORMANCE_TYPE_CHOICES
+        context['selected_genre'] = getattr(self, 'selected_genre', '')
+        context['selected_type'] = getattr(self, 'selected_type', '')
+        return context
+
+    def get_json_ld(self):
+        performances_url = f'{settings.SITE_URL}{reverse("performances")}'
+        performances = Performance.objects.filter(published=True)
+        genre = getattr(self, 'selected_genre', '')
+        kind = getattr(self, 'selected_type', '')
+        if genre:
+            performances = performances.filter(genre__iexact=genre)
+        if kind:
+            performances = performances.filter(performance_type=kind)
+        return {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            'name': self.page_title,
+            'description': self.page_description,
+            'url': performances_url,
+            'mainEntity': {
+                '@type': 'ItemList',
+                'itemListElement': [
+                    {
+                        '@type': 'ListItem',
+                        'position': position,
+                        'url': f'{settings.SITE_URL}{performance.get_absolute_url()}',
+                        'name': performance.title,
+                    }
+                    for position, performance in enumerate(performances[:50], start=1)
+                ],
+            },
+        }
+
+
+class PerformanceDetailView(SEOContextMixin, DetailView):
+    template_name = 'performances/detail.html'
+    context_object_name = 'performance'
+    slug_field = 'slug'
+
+    def get_queryset(self):
+        return Performance.objects.filter(published=True).prefetch_related('educational_articles')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        performance = self.object
+        context['page_title'] = f'{performance.title} | LLKMusic Performances'
+        context['page_description'] = Truncator(
+            strip_tags(performance.description or f'{performance.title} performance from LLKMusic.')
+        ).chars(200)
+        context['og_type'] = 'video.other' if performance.youtube_embed_url else 'article'
+        if performance.thumbnail:
+            context['og_image'] = f'{settings.SITE_URL}{performance.thumbnail.url}'
+        elif performance.youtube_embed_url:
+            video_id = performance.youtube_embed_url.split('/embed/', 1)[-1].split('?', 1)[0]
+            context['og_image'] = f'https://i.ytimg.com/vi/{video_id}/hqdefault.jpg'
+        else:
+            context['og_image'] = f'{settings.SITE_URL}{static("img/logo.jpg")}'
+        context['related_articles'] = performance.educational_articles.filter(published=True)
+        return context
+
+    def get_json_ld(self):
+        performance = self.object
+        data = {
+            '@context': 'https://schema.org',
+            '@type': 'VideoObject' if performance.youtube_embed_url else 'CreativeWork',
+            'name': performance.title,
+            'description': strip_tags(performance.description or performance.title),
+            'url': f'{settings.SITE_URL}{performance.get_absolute_url()}',
+            'inLanguage': 'en-US',
+        }
+        if performance.youtube_embed_url:
+            data['embedUrl'] = performance.youtube_embed_url
+            data['contentUrl'] = performance.youtube_video_url
+        if performance.recorded_on:
+            data['dateCreated'] = performance.recorded_on.isoformat()
+        if performance.thumbnail:
+            data['thumbnailUrl'] = f'{settings.SITE_URL}{performance.thumbnail.url}'
+        if performance.genre:
+            data['genre'] = performance.genre
+        if performance.audio_file:
+            data['associatedMedia'] = {
+                '@type': 'AudioObject',
+                'contentUrl': f'{settings.SITE_URL}{performance.audio_file.url}',
+                'name': f'{performance.title} audio',
+            }
+        return data
 
 
 class CoursesPageView(SEOContextMixin, TemplateView):

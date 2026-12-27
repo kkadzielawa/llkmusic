@@ -1,12 +1,16 @@
 from django.urls import path
 
 from .views import (
-    CartPageView, CartSuccessPageView, CheckoutView, CoursesPageView,
-    HomePageView, ServicesPageView, stripe_webhook,
+    AboutPageView, CartPageView, CartSuccessPageView, CheckoutView, CoursesPageView,
+    HomePageView, PerformanceDetailView, PerformancesPageView, ServicesPageView,
+    stripe_webhook,
 )
 
 urlpatterns = [
     path('', HomePageView.as_view(), name='home'),
+    path('about/', AboutPageView.as_view(), name='about'),
+    path('performances/', PerformancesPageView.as_view(), name='performances'),
+    path('performances/<slug:slug>/', PerformanceDetailView.as_view(), name='performance_detail'),
     path('courses/', CoursesPageView.as_view(), name='courses'),
     path('cart/', CartPageView.as_view(), name='cart'),
     path('cart/checkout/', CheckoutView.as_view(), name='cart_checkout'),

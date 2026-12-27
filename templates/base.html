@@ -60,9 +60,9 @@
           <li><a href="{% url 'courses' %}"{% if request.resolver_match.url_name == 'courses' %} aria-current="page"{% endif %}>Courses</a></li>
           <li><a href="{% url 'home' %}#tools">Tools</a></li>
           <li><a href="{% url 'home' %}#repertoire">Repertoire</a></li>
-          <li><a href="{% url 'home' %}#performances">Performances</a></li>
+          <li><a href="{% url 'performances' %}"{% if request.resolver_match.url_name == 'performances' or request.resolver_match.url_name == 'performance_detail' %} aria-current="page"{% endif %}>Performances</a></li>
           <li><a href="{% url 'services' %}"{% if request.resolver_match.url_name == 'services' %} aria-current="page"{% endif %}>Services</a></li>
-          <li><a href="{% url 'home' %}#about">About</a></li>
+          <li><a href="{% url 'about' %}"{% if request.resolver_match.url_name == 'about' %} aria-current="page"{% endif %}>About</a></li>
           <li><a href="{% url 'home' %}#contact">Contact</a></li>
           <li><a href="{% url 'cart' %}" class="cart-nav-link" aria-label="Cart, 0 items"><i class="fas fa-shopping-cart" aria-hidden="true"></i><span>Cart</span><span class="cart-count" id="cart-count" aria-live="polite">0</span></a></li>
         </ul>
@@ -90,6 +90,8 @@
       <nav class="footer__nav" aria-label="Footer navigation">
         <a href="{% url 'learn' %}">Learn</a>
         <a href="{% url 'courses' %}">Courses</a>
+        <a href="{% url 'performances' %}">Performances</a>
+        <a href="{% url 'about' %}">About</a>
         <a href="{% url 'services' %}">Services</a>
         <a href="{% url 'home' %}#contact">Contact</a>
       </nav>

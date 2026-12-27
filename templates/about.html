@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<section class="portfolio-hero section-pad" aria-labelledby="about-heading">
+  <div class="container portfolio-hero__layout">
+    <div class="portfolio-hero__copy">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'home' %}">Home</a></li><li aria-current="page">About</li></ol></nav>
+      <p class="eyebrow">About LLKMusic</p>
+      <h1 id="about-heading">Meet {{ profile.name }}</h1>
+      <p class="portfolio-hero__lead">{{ profile.biography|linebreaksbr }}</p>
+      {% if profile.musical_background %}<p>{{ profile.musical_background|linebreaksbr }}</p>{% endif %}
+      <div class="portfolio-actions">
+        <a class="btn btn-primary" href="{% url 'performances' %}">Watch performances</a>
+        <a class="btn btn-outline-dark" href="{% url 'home' %}#contact">Get in touch</a>
+      </div>
+    </div>
+    <figure class="profile-portrait">
+      {% if profile.portrait %}<img src="{{ profile.portrait.url }}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% else %}<img src="{% static 'img/personal_photo.png' %}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% endif %}
+      <figcaption>{{ profile.name }} · Chicago</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="profile-details section-pad" aria-label="Musical background and approach">
+  <div class="container profile-details__grid">
+    {% if profile.educational_philosophy %}<article class="profile-detail-card profile-detail-card--philosophy">
+      <p class="eyebrow">Educational philosophy</p>
+      <h2>Understand why the music works.</h2>
+      {% if profile.educational_philosophy %}<p>{{ profile.educational_philosophy|linebreaksbr }}</p>{% endif %}
+      <a class="text-link" href="{% url 'learn' %}">Explore learning paths <span aria-hidden="true">→</span></a>
+    </article>{% endif %}
+    {% if profile.instruments or profile.genres %}
+    <article class="profile-detail-card">
+      <p class="eyebrow">Music</p>
+      <h2>Instruments &amp; genres</h2>
+      {% if profile.instrument_list %}<h3>Instruments</h3><ul class="profile-tag-list">{% for instrument in profile.instrument_list %}<li>{{ instrument }}</li>{% endfor %}</ul>{% endif %}
+      {% if profile.genre_list %}<h3>Genres</h3><ul class="profile-tag-list">{% for genre in profile.genre_list %}<li>{{ genre }}</li>{% endfor %}</ul>{% endif %}
+    </article>
+    {% endif %}
+    {% if profile.influences %}
+    <article class="profile-detail-card">
+      <p class="eyebrow">Listening &amp; learning</p><h2>Influences</h2>
+      <p>{{ profile.influences|linebreaksbr }}</p>
+    </article>
+    {% endif %}
+    {% if profile.performance_experience %}
+    <article class="profile-detail-card">
+      <p class="eyebrow">Performance experience</p><h2>Music in practice</h2>
+      <p>{{ profile.performance_experience|linebreaksbr }}</p>
+      <a class="text-link" href="{% url 'performances' %}">See published performances <span aria-hidden="true">→</span></a>
+    </article>
+    {% endif %}
+  </div>
+</section>
+
+{% if profile.profile_links %}
+<section class="profile-links-section section-pad" aria-labelledby="profile-links-heading">
+  <div class="container profile-links-section__inner">
+    <div><p class="eyebrow">Follow the music</p><h2 id="profile-links-heading">Public profiles</h2></div>
+    <ul class="profile-link-list">
+      {% for label, url in profile.profile_links %}<li><a href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ label }} <span aria-hidden="true">↗</span></a></li>{% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+{% endblock content %}
