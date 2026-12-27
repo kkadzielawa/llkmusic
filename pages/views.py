@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
 from django.core.mail import EmailMessage
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.urls import reverse
@@ -19,6 +19,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from llkmusic.structured_data import serialize_json_ld
+from blog.models import Post
 
 from .abuse import (
     MAX_PUBLIC_SUBMISSION_BYTES, SubmissionRejected, claim_submission,
@@ -73,12 +74,27 @@ class SEOContextMixin:
 class HomePageView(SEOContextMixin, FormView):
     template_name = 'home.html'
     form_class = ContactForm
-    page_title = 'LLKMusic | Blues & Jazz'
+    page_title = 'LLKMusic | Music Education, Blues & Jazz'
     page_description = (
-        'LLKMusic by Chicago musician Konrad Kadzielawa offers blues and jazz '
-        'guitar lessons, courses, blog posts, the associated YouTube channel '
-        'llkmusicvideos, and music services.'
+        'Learn music from first principles with Chicago musician and educator '
+        'Konrad Kadzielawa. Explore blues and jazz, practical musicianship, '
+        'improvisation, courses, performances, and music services.'
     )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        try:
+            context['featured_courses'] = list(Course.objects.filter(is_available=True)[:3])
+        except OperationalError:
+            context['featured_courses'] = []
+        try:
+            context['featured_posts'] = list(
+                Post.objects.filter(published=True).select_related('author')[:3]
+            )
+        except OperationalError:
+            # Keep the public homepage available during a fresh or partial setup.
+            context['featured_posts'] = []
+        return context
 
     def get_json_ld(self):
         home_url = f'{settings.SITE_URL}{reverse("home")}'
@@ -153,9 +169,14 @@ class HomePageView(SEOContextMixin, FormView):
                         'url': url,
                     }
                     for name, url in [
-                        ('Blog', blog_url),
+                        ('Learn', blog_url),
                         ('Courses', courses_url),
+                        ('Tools', f'{home_url}#tools'),
+                        ('Repertoire', f'{home_url}#repertoire'),
+                        ('Performances', f'{home_url}#performances'),
                         ('Services', services_url),
+                        ('About', f'{home_url}#about'),
+                        ('Contact', f'{home_url}#contact'),
                     ]
                 ],
             ],

@@ -1,104 +1,185 @@
 {% extends 'base.html' %}
-
 {% load static %}
 
-{% block title %}{{ page_title|default:'LLKMusic | Blues & Jazz Guitar Lessons and Courses' }}{% endblock %}
+{% block title %}{{ page_title|default:'LLKMusic | Music Education, Blues & Jazz' }}{% endblock %}
 
 {% block content %}
-
-<section class="showcase">
-    <div class="container grid">
-        <div class="showcase-text">
-            <h1>LLKMusic</h1>
-            <p>Blues &amp; jazz guitar lessons, courses, videos, and Chicago music services.</p>
-            <div class="showcase-actions">
-                <a href="{% url 'blog:post_list' %}" class="btn btn-outline">Read Blog</a>
-                <a href="{% url 'courses' %}" class="btn btn-outline">View Courses</a>
-                <a href="https://www.youtube.com/@llkmusicvideos" class="btn btn-outline" target="_blank" rel="noopener noreferrer">Watch Performances</a>
+<section class="home-hero" aria-labelledby="home-heading">
+    <div class="container home-hero__layout">
+        <div class="home-hero__copy">
+            <p class="eyebrow">Music education · Blues · Jazz · Chicago</p>
+            <h1 id="home-heading">Understand the music.<br><span>Make it your own.</span></h1>
+            <p class="home-hero__lead">Build real musicianship from first principles: connect theory to what you hear, what you play, and how you improvise.</p>
+            <div class="home-hero__actions" aria-label="Explore LLKMusic">
+                <a href="#courses-heading" class="btn btn-primary">Start Learning</a>
+                <a href="{% url 'courses' %}" class="btn btn-light">Explore Courses</a>
+                <a href="#performances" class="btn btn-quiet">Watch Performances <span aria-hidden="true">↗</span></a>
+                <a href="{% url 'services' %}" class="btn btn-quiet">Explore Services <span aria-hidden="true">↗</span></a>
             </div>
         </div>
-        <div class="showcase-form card" id="contact">
-            <div class="contact-panel-header">
-                <p class="eyebrow">Get in touch</p>
-                <h2>Contact Me</h2>
+        <aside class="hero-learning-card" aria-label="How LLKMusic learning connects">
+            <p class="eyebrow">A connected way to learn</p>
+            <ol class="learning-sequence">
+                <li><span>01</span><div><strong>Hear</strong><small>Recognize sound and feel</small></div></li>
+                <li><span>02</span><div><strong>Understand</strong><small>Find the musical idea</small></div></li>
+                <li><span>03</span><div><strong>Play</strong><small>Put it on your instrument</small></div></li>
+                <li><span>04</span><div><strong>Create</strong><small>Use it in your own music</small></div></li>
+            </ol>
+            <p class="hero-learning-card__note">Theory and practice belong together.</p>
+        </aside>
+    </div>
+</section>
+
+<section class="learning-principles section-pad" aria-labelledby="principles-heading">
+    <div class="container">
+        <div class="section-heading section-heading--wide">
+            <p class="eyebrow">Learn with purpose</p>
+            <h2 id="principles-heading">Music makes more sense when the pieces connect.</h2>
+            <p>Start with the sounds and ideas underneath the music, then bring them to your instrument, the bandstand, and your own creative choices.</p>
+        </div>
+        <div class="principle-grid">
+            <article class="principle-card"><span class="principle-card__number">01</span><h3>Music theory</h3><p>Understand harmony, rhythm, and form in a way you can hear and use.</p></article>
+            <article class="principle-card"><span class="principle-card__number">02</span><h3>Practical musicianship</h3><p>Develop your ear, technique, time, and confidence through purposeful practice.</p></article>
+            <article class="principle-card"><span class="principle-card__number">03</span><h3>Blues, jazz &amp; improvisation</h3><p>Explore musical language, learn from the tradition, and shape your own phrases.</p></article>
+            <article class="principle-card"><span class="principle-card__number">04</span><h3>Performance</h3><p>Bring ideas to life through repertoire, ensemble playing, and the stage.</p></article>
+        </div>
+    </div>
+</section>
+
+<section class="featured-section featured-articles section-pad" id="learn" aria-labelledby="articles-heading">
+    <div class="container">
+        <div class="section-heading-row">
+            <div class="section-heading">
+                <p class="eyebrow">The learning library</p>
+                <h2 id="articles-heading">Lessons &amp; ideas</h2>
+                <p>Articles connect musical concepts to the sound and the instrument.</p>
             </div>
-            {% if messages %}
-            <div class="form-messages" role="status" aria-live="polite">
-                {% for message in messages %}
-                <p class="form-message form-message-{{ message.tags }}">{{ message }}</p>
-                {% endfor %}
+            <a class="text-link" href="{% url 'blog:post_list' %}">Browse all lessons <span aria-hidden="true">→</span></a>
+        </div>
+        {% if featured_posts %}
+        <div class="content-card-grid">
+            {% for post in featured_posts %}
+            <article class="content-card">
+                {% if post.featured_image %}<img class="content-card__image" src="{{ post.featured_image.url }}" alt="" loading="lazy" decoding="async">{% endif %}
+                <div class="content-card__body">
+                    <p class="content-card__meta">Lesson · {{ post.created_at|date:"M j, Y" }}</p>
+                    <h3><a href="{% url 'blog:post_detail' post.slug %}">{{ post.title }}</a></h3>
+                    <p>{{ post.get_body_excerpt }}</p>
+                    <a class="text-link" href="{% url 'blog:post_detail' post.slug %}">Read lesson <span aria-hidden="true">→</span></a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="content-empty-state">
+            <span class="empty-state-mark" aria-hidden="true">♪</span>
+            <div><h3>No lessons published yet</h3><p>Published articles will appear here as the learning library grows.</p></div>
+            <a class="btn btn-outline-dark" href="{% url 'blog:post_list' %}">Visit the lesson library</a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="featured-section featured-courses section-pad" aria-labelledby="courses-heading">
+    <div class="container">
+        <div class="section-heading-row">
+            <div class="section-heading">
+                <p class="eyebrow">Study at your pace</p>
+                <h2 id="courses-heading">Featured courses &amp; sessions</h2>
+                <p>Start with focused resources or get one-on-one guidance.</p>
             </div>
-            {% endif %}
+            <a class="text-link" href="{% url 'courses' %}">Explore all courses <span aria-hidden="true">→</span></a>
+        </div>
+        {% if featured_courses %}
+        <div class="content-card-grid course-feature-grid">
+            {% for product in featured_courses %}
+            <article class="content-card course-feature-card" data-product-id="{{ product.slug }}" data-product-name="{{ product.name }}" data-product-price="{{ product.price }}">
+                <div class="content-card__body">
+                    <span class="product-type">{{ product.category }}</span>
+                    <h3>{{ product.name }}</h3>
+                    <p>{{ product.description }}</p>
+                    <div class="course-feature-card__footer"><strong>${{ product.price|floatformat:2 }}</strong><button type="button" class="btn btn-primary add-to-cart">Add to Cart</button></div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="content-empty-state"><div><h3>Courses are being prepared</h3><p>Check back for available learning resources.</p></div><a class="btn btn-outline-dark" href="{% url 'home' %}#contact">Ask about lessons</a></div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="performance-section section-pad" id="performances" aria-labelledby="performances-heading">
+    <div class="container performance-section__layout">
+        <div>
+            <p class="eyebrow">On stage &amp; on video</p>
+            <h2 id="performances-heading">Hear the music in motion.</h2>
+            <p>Performances bring the ideas together: sound, time, interaction, and expression. Visit the LLKMusicVideos channel for videos and performances.</p>
+            <a class="btn btn-primary" href="https://www.youtube.com/@llkmusicvideos" target="_blank" rel="noopener noreferrer">Watch on YouTube <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="performance-note">
+            <span class="performance-note__icon" aria-hidden="true">▶</span>
+            <div><p class="eyebrow">LLKMusicVideos</p><h3>Performance videos</h3><p>Individual performances are not embedded on this page yet. Browse the channel for the current video collection.</p></div>
+        </div>
+    </div>
+</section>
+
+<section class="resource-section section-pad" aria-labelledby="resources-heading">
+    <div class="container">
+        <div class="section-heading">
+            <p class="eyebrow">Keep exploring</p>
+            <h2 id="resources-heading">More ways to work with the music</h2>
+        </div>
+        <div class="resource-grid">
+            <article class="resource-card" id="tools">
+                <span class="resource-card__status">In development</span>
+                <h3>Tools</h3>
+                <p>Practice and reference tools are not published here yet.</p>
+                <a class="text-link" href="{% url 'home' %}#contact">Ask about a learning goal <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="resource-card" id="repertoire">
+                <span class="resource-card__status">In development</span>
+                <h3>Repertoire</h3>
+                <p>A public repertoire library is not available here yet.</p>
+                <a class="text-link" href="{% url 'courses' %}">See available courses <span aria-hidden="true">→</span></a>
+            </article>
+        </div>
+    </div>
+</section>
+
+<section class="about-section section-pad" id="about" aria-labelledby="about-heading">
+    <div class="container about-section__layout">
+        <div class="about-section__label"><p class="eyebrow">About LLKMusic</p><h2 id="about-heading">Hi, I’m Konrad.</h2><p class="about-section__location">Musician and educator in Chicago</p></div>
+        <div class="about-section__copy">
+            <p>I’m Konrad Kadzielawa, a Chicago-based blues and jazz musician. I started playing guitar at 14 and have been involved in a variety of ways with the Chicago blues scene. I also share lessons and performances through the associated YouTube channel <a class="youtube-channel-link" href="https://www.youtube.com/@llkmusicvideos" target="_blank" rel="noopener noreferrer"><i class="fab fa-youtube" aria-hidden="true"></i><span>LLKMusicVideos</span></a>.</p>
+            <p>My approach starts with understanding why music works. We connect theory to listening and practical playing, then use that understanding to build musicianship, explore blues and jazz, improvise, and perform with more intention.</p>
+            <a class="text-link" href="{% url 'home' %}#contact">Get in touch <span aria-hidden="true">→</span></a>
+        </div>
+    </div>
+</section>
+
+<section class="contact-section section-pad" id="contact" aria-labelledby="contact-heading">
+    <div class="container contact-section__layout">
+        <div class="contact-section__intro">
+            <p class="eyebrow">Let’s talk music</p>
+            <h2 id="contact-heading">What are you working on?</h2>
+            <p>Tell me about your learning goals, project, or event. I’ll follow up by email.</p>
+            <p class="contact-reassurance">Your email is used to reply to your inquiry.</p>
+        </div>
+        <div class="showcase-form card">
+            {% if messages %}<div class="form-messages" role="status" aria-live="polite">{% for message in messages %}<p class="form-message form-message-{{ message.tags }}">{{ message }}</p>{% endfor %}</div>{% endif %}
             <form method="post" action="{% url 'home' %}#contact" class="contact-form">
                 {% csrf_token %}
                 {{ form.submission_token }}
-                <div class="spam-trap" aria-hidden="true">
-                    <label for="{{ form.website.id_for_label }}">Leave this field empty</label>
-                    {{ form.website }}
-                </div>
-                {% if form.non_field_errors or form.submission_token.errors or form.website.errors %}
-                <div class="form-message form-message-error" role="alert">
-                    {{ form.non_field_errors }}
-                    {{ form.submission_token.errors }}
-                    {% if form.website.errors %}<p>Unable to send this submission. Please check the form and try again.</p>{% endif %}
-                </div>
-                {% endif %}
-                <div class="form-control">
-                    <label for="{{ form.name.id_for_label }}">Name:</label>
-                    {{ form.name }}
-                    <div id="{{ form.name.auto_id }}_error">
-                    {% for error in form.name.errors %}
-                    <p class="field-error">{{ error }}</p>
-                    {% endfor %}
-                    </div>
-                </div>
-                <div class="form-control">
-                    <label for="{{ form.email.id_for_label }}">Email:</label>
-                    {{ form.email }}
-                    <div id="{{ form.email.auto_id }}_error">
-                    {% for error in form.email.errors %}
-                    <p class="field-error">{{ error }}</p>
-                    {% endfor %}
-                    </div>
-                </div>
-                <div class="form-control">
-                    <label for="{{ form.services.id_for_label }}">Interested in:</label>
-                    {{ form.services }}
-                    <div id="{{ form.services.auto_id }}_error">
-                    {% for error in form.services.errors %}
-                    <p class="field-error">{{ error }}</p>
-                    {% endfor %}
-                    </div>
-                </div>
-                <div class="form-control">
-                    <label for="{{ form.message.id_for_label }}">Details: </label>
-                    {{ form.message }}
-                    <div id="{{ form.message.auto_id }}_error">
-                    {% for error in form.message.errors %}
-                    <p class="field-error">{{ error }}</p>
-                    {% endfor %}
-                    </div>
-                </div>
-                <p class="form-help">Your email is used to reply to your inquiry.</p>
-                <div class="contact-form-footer">
-                    <button type="submit" class="btn btn-primary contact-submit">Send</button>
-                </div>
+                <div class="spam-trap" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Leave this field empty</label>{{ form.website }}</div>
+                {% if form.non_field_errors or form.submission_token.errors or form.website.errors %}<div class="form-message form-message-error" role="alert">{{ form.non_field_errors }}{{ form.submission_token.errors }}{% if form.website.errors %}<p>Unable to send this submission. Please check the form and try again.</p>{% endif %}</div>{% endif %}
+                <div class="form-control"><label for="{{ form.name.id_for_label }}">Name</label>{{ form.name }}<div id="{{ form.name.auto_id }}_error">{% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div></div>
+                <div class="form-control"><label for="{{ form.email.id_for_label }}">Email</label>{{ form.email }}<div id="{{ form.email.auto_id }}_error">{% for error in form.email.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div></div>
+                <div class="form-control"><label for="{{ form.services.id_for_label }}">Interested in</label>{{ form.services }}<div id="{{ form.services.auto_id }}_error">{% for error in form.services.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div></div>
+                <div class="form-control"><label for="{{ form.message.id_for_label }}">Details</label>{{ form.message }}<div id="{{ form.message.auto_id }}_error">{% for error in form.message.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div></div>
+                <div class="contact-form-footer"><button type="submit" class="btn btn-primary contact-submit">Send inquiry</button></div>
             </form>
         </div>
     </div>
 </section>
-
-<section class="about-me">
-    <div class="container grid">
-        <div class="about-me-photo">
-            <img src="{% static 'img/logo.jpg' %}" alt="LLKMusic logo" width="300" height="300" loading="lazy" decoding="async">
-        </div>
-        <div class="about-me-text">
-            <p>
-                Hi! My name is Konrad Kadzielawa and I am a Chicago-based blues and jazz musician behind LLKMusic. I also share lessons and performances through the associated YouTube channel <a href="https://www.youtube.com/@llkmusicvideos" class="youtube-channel-link" target="_blank" rel="noopener noreferrer"><i class="fab fa-youtube" aria-hidden="true"></i><span>LLKMusicVideos</span></a>. I started playing guitar when I was 14 and have been involved in a variety of ways with the Chicago blues scene. This site is centered around blog lessons, courses, and services for improving technique, repertoire, ear training, improvisation, and other parts of playing guitar and piano.
-            </p>
-        </div>
-    </div>
-</section>
-
 {% endblock content %}

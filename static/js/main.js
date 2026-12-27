@@ -46,34 +46,38 @@ document.addEventListener('DOMContentLoaded', () => {
         window.addEventListener('pageshow', () => {
             contactForm.removeAttribute('aria-busy');
             submitButton.disabled = false;
-            submitButton.textContent = 'Send';
+            submitButton.textContent = 'Send inquiry';
         });
     }
 
     if (menuBtn && navMenu) {
-        menuBtn.addEventListener('click', () => {
-            navMenu.classList.toggle('show');
-            menuBtn.setAttribute('aria-expanded', navMenu.classList.contains('show') ? 'true' : 'false');
-            const icon = menuBtn.querySelector('i');
+        const setMenuOpen = (isOpen) => {
+            navMenu.classList.toggle('show', isOpen);
+            menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            menuBtn.setAttribute('aria-label', isOpen ? 'Close navigation' : 'Open navigation');
+            const icon = menuBtn.querySelector('.menu-icon');
             if (icon) {
-                if (navMenu.classList.contains('show')) {
-                    icon.classList.remove('fa-bars');
-                    icon.classList.add('fa-times');
-                } else {
-                    icon.classList.remove('fa-times');
-                    icon.classList.add('fa-bars');
-                }
+                icon.textContent = isOpen ? '×' : '☰';
             }
+        };
+
+        menuBtn.addEventListener('click', () => {
+            setMenuOpen(!navMenu.classList.contains('show'));
         });
-        navMenu.addEventListener('keydown', (event) => {
+        document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && navMenu.classList.contains('show')) {
-                menuBtn.click();
+                setMenuOpen(false);
                 menuBtn.focus();
             }
         });
         navMenu.addEventListener('click', (event) => {
             if (event.target.closest('a') && navMenu.classList.contains('show')) {
-                menuBtn.click();
+                setMenuOpen(false);
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (navMenu.classList.contains('show') && !navMenu.contains(event.target) && !menuBtn.contains(event.target)) {
+                setMenuOpen(false);
             }
         });
     }
@@ -169,6 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (cartCountEl) {
             cartCountEl.textContent = itemCount;
+            cartCountEl.closest('a')?.setAttribute('aria-label', `Cart, ${itemCount} ${itemCount === 1 ? 'item' : 'items'}`);
             cartCountEl.classList.remove('cart-count-pop');
             void cartCountEl.offsetWidth;
             cartCountEl.classList.add('cart-count-pop');
