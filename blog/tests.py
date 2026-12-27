@@ -65,7 +65,7 @@ class BlogTests(TestCase):
     def test_post_list_view_handles_missing_table(self, mocked_table_names):
         response = self.client.get(reverse('blog:post_list'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'No blog posts found yet. Check back soon!')
+        self.assertContains(response, 'No lessons published yet')
 
     def test_post_detail_view(self):
         response = self.client.get(reverse('blog:post_detail', args=[self.post.slug]))

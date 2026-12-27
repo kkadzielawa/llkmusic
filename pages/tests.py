@@ -1,6 +1,7 @@
 from unittest.mock import patch
 import json
 
+from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -8,6 +9,7 @@ from django.urls import reverse
 from .forms import CheckoutForm, ContactForm
 from .models import Course, Order
 from .stripe_test_utils import stripe_sdk
+from blog.models import Post
 
 
 @override_settings(PUBLIC_FORM_MIN_SECONDS=0)
@@ -27,19 +29,78 @@ class PagesTests(TestCase):
 
     def test_homepage_contains_correct_html(self):
         response = self.client.get(reverse('home'))
-        self.assertContains(response, '<h1>LLKMusic</h1>', html=False)
+        self.assertContains(response, '<h1 id="home-heading">Understand the music.<br><span>Make it your own.</span></h1>', html=False)
         self.assertContains(response, 'associated YouTube channel')
         self.assertContains(response, 'LLKMusicVideos')
         self.assertContains(response, 'fab fa-youtube')
         self.assertContains(response, 'class="youtube-channel-link"', html=False)
-        self.assertContains(response, 'Contact Me')
+        self.assertContains(response, 'What are you working on?')
+        self.assertContains(response, 'Start Learning')
+        self.assertContains(response, 'Explore Courses')
+        self.assertContains(response, 'Watch Performances')
+        self.assertContains(response, 'Explore Services')
         self.assertContains(response, 'action="/#contact"')
         self.assertContains(response, 'name="name"')
         self.assertContains(response, 'name="email"')
         self.assertContains(response, 'name="services"')
         self.assertContains(response, 'name="message"')
         self.assertNotContains(response, 'Shopping Cart')
-        self.assertNotContains(response, 'Add to Cart')
+        self.assertContains(response, 'Add to Cart')
+
+    def test_global_navigation_links_to_requested_sections_and_pages(self):
+        response = self.client.get(reverse('home'))
+        for href, label in [
+            ('/blog/', 'Learn'),
+            ('/courses/', 'Courses'),
+            ('/#tools', 'Tools'),
+            ('/#repertoire', 'Repertoire'),
+            ('/#performances', 'Performances'),
+            ('/services/', 'Services'),
+            ('/#about', 'About'),
+            ('/#contact', 'Contact'),
+        ]:
+            self.assertContains(response, f'href="{href}"')
+            self.assertContains(response, f'>{label}</a>', html=False)
+        for section_id in ('tools', 'repertoire', 'performances', 'about', 'contact'):
+            self.assertContains(response, f'id="{section_id}"', html=False)
+        self.assertContains(response, 'aria-expanded="false"')
+        self.assertContains(response, 'aria-controls="nav-menu"')
+        self.assertContains(response, 'class="brand__logo"')
+
+    def test_homepage_features_available_courses_and_only_published_articles(self):
+        author = User.objects.create_user(username='music-author', password='unused')
+        Course.objects.create(
+            slug='featured-foundations', name='Featured Foundations', category='Course',
+            description='A real course description.', price='39.00', is_available=True,
+        )
+        Course.objects.create(
+            slug='hidden-foundations', name='Hidden Foundations', category='Course',
+            description='Not available.', price='39.00', is_available=False,
+        )
+        Post.objects.create(
+            title='Published lesson', slug='published-lesson', author=author,
+            body='<p>Learn how music works from the ground up.</p>', published=True,
+        )
+        Post.objects.create(
+            title='Draft lesson', slug='draft-lesson', author=author,
+            body='This should not appear on the homepage.', published=False,
+        )
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Featured Foundations')
+        self.assertContains(response, 'Published lesson')
+        self.assertNotContains(response, 'Hidden Foundations')
+        self.assertNotContains(response, 'Draft lesson')
+        self.assertContains(response, 'data-product-id="featured-foundations"')
+        self.assertNotContains(response, 'No lessons published yet')
+
+    def test_homepage_labels_unpublished_sections_without_fabricating_content(self):
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, 'No lessons published yet')
+        self.assertContains(response, 'Individual performances are not embedded on this page yet.')
+        self.assertContains(response, 'Practice and reference tools are not published here yet.')
+        self.assertContains(response, 'A public repertoire library is not available here yet.')
 
     @override_settings(
         EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
@@ -434,7 +495,7 @@ class SEOTests(TestCase):
         response = self.client.get(reverse('home'))
         self.assertContains(
             response,
-            '<title>LLKMusic | Blues &amp; Jazz</title>',
+            '<title>LLKMusic | Music Education, Blues &amp; Jazz</title>',
             html=False,
         )
         self.assertContains(response, 'name="description"', html=False)

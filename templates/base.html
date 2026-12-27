@@ -14,7 +14,7 @@
   <meta name="author" content="Konrad Kadzielawa">
   <meta name="application-name" content="LLKMusic">
   <meta name="robots" content="{{ robots_content|default:'index, follow' }}">
-  <meta name="theme-color" content="#1f6f78">
+  <meta name="theme-color" content="#0d2845">
   <meta property="og:locale" content="en_US">
   <meta property="og:site_name" content="LLKMusic">
   <meta property="og:type" content="{{ og_type|default:'website' }}">
@@ -49,25 +49,26 @@
   <a href="#main-content" class="skip-link">Skip to content</a>
 
   <div class="navbar">
-    <div class="container flex">
-      <span class="logo"><a href="{% url 'home' %}">LLKMusic</a></span>
+    <div class="container navbar__inner">
+      <a class="brand" href="{% url 'home' %}" aria-label="LLKMusic home">
+        <img class="brand__logo" src="{% static 'img/logo.jpg' %}" alt="" width="44" height="44">
+        <span>LLK<span>Music</span></span>
+      </a>
       <nav class="nav-menu" id="nav-menu" aria-label="Main navigation">
         <ul>
-          <li><a href="{% url 'home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Home</a></li>
-          <li><a href="{% url 'blog:post_list' %}"{% if request.resolver_match.namespace == 'blog' %} aria-current="page"{% endif %}>Blog</a></li>
+          <li><a href="{% url 'blog:post_list' %}"{% if request.resolver_match.namespace == 'blog' %} aria-current="page"{% endif %}>Learn</a></li>
           <li><a href="{% url 'courses' %}"{% if request.resolver_match.url_name == 'courses' %} aria-current="page"{% endif %}>Courses</a></li>
+          <li><a href="{% url 'home' %}#tools">Tools</a></li>
+          <li><a href="{% url 'home' %}#repertoire">Repertoire</a></li>
+          <li><a href="{% url 'home' %}#performances">Performances</a></li>
           <li><a href="{% url 'services' %}"{% if request.resolver_match.url_name == 'services' %} aria-current="page"{% endif %}>Services</a></li>
-          <li>
-            <a href="{% url 'cart' %}" class="cart-nav-link" aria-label="View shopping cart status">
-              <i class="fas fa-shopping-cart"></i>
-              <span>Cart</span>
-              <span class="cart-count" id="cart-count">0</span>
-            </a>
-          </li>
+          <li><a href="{% url 'home' %}#about">About</a></li>
+          <li><a href="{% url 'home' %}#contact">Contact</a></li>
+          <li><a href="{% url 'cart' %}" class="cart-nav-link" aria-label="Cart, 0 items"><i class="fas fa-shopping-cart" aria-hidden="true"></i><span>Cart</span><span class="cart-count" id="cart-count" aria-live="polite">0</span></a></li>
         </ul>
       </nav>
-      <button class="menu-btn" id="menu-btn" type="button" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-menu">
-        <span aria-hidden="true">&#9776;</span>
+      <button class="menu-btn" id="menu-btn" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="nav-menu">
+        <span class="menu-icon" aria-hidden="true">&#9776;</span>
       </button>
     </div>
   </div>
@@ -78,18 +79,30 @@
   </main>
 
   <footer>
-    <div class="container flex-between">
-      <div>
-        <span>&copy; {% now "Y" %} LLKMusic</span>
+    <div class="container footer__main">
+      <div class="footer__brand">
+        <a class="brand brand--footer" href="{% url 'home' %}">
+          <img class="brand__logo" src="{% static 'img/logo.jpg' %}" alt="" width="40" height="40">
+          <span>LLK<span>Music</span></span>
+        </a>
+        <p>Music education, performance, and services from Chicago.</p>
       </div>
-      <div>
-        <ul class="flex">
-          <li><a href="https://www.linkedin.com/in/konradkadzielawa/" aria-label="LinkedIn"><i class="fab fa-linkedin-in fa-lg" aria-hidden="true"></i></a></li>
-          <li><a href="https://www.youtube.com/@llkmusicvideos" aria-label="YouTube"><i class="fab fa-youtube fa-lg" aria-hidden="true"></i></a></li>
-          <li><a href="https://twitter.com/kkadzielawa" aria-label="Twitter"><i class="fab fa-twitter fa-lg" aria-hidden="true"></i></a></li>
-          <li><a href="https://www.instagram.com/konradkadzielawa/" aria-label="Instagram"><i class="fab fa-instagram fa-lg" aria-hidden="true"></i></a></li>
-        </ul>
-      </div>
+      <nav class="footer__nav" aria-label="Footer navigation">
+        <a href="{% url 'blog:post_list' %}">Learn</a>
+        <a href="{% url 'courses' %}">Courses</a>
+        <a href="{% url 'services' %}">Services</a>
+        <a href="{% url 'home' %}#contact">Contact</a>
+      </nav>
+      <nav class="footer__socials" aria-label="Social profiles">
+        <a href="https://www.linkedin.com/in/konradkadzielawa/" aria-label="LinkedIn" target="_blank" rel="noopener noreferrer"><i class="fab fa-linkedin-in" aria-hidden="true"></i></a>
+        <a href="https://www.youtube.com/@llkmusicvideos" aria-label="YouTube" target="_blank" rel="noopener noreferrer"><i class="fab fa-youtube" aria-hidden="true"></i></a>
+        <a href="https://twitter.com/kkadzielawa" aria-label="Twitter" target="_blank" rel="noopener noreferrer"><i class="fab fa-twitter" aria-hidden="true"></i></a>
+        <a href="https://www.instagram.com/konradkadzielawa/" aria-label="Instagram" target="_blank" rel="noopener noreferrer"><i class="fab fa-instagram" aria-hidden="true"></i></a>
+      </nav>
+    </div>
+    <div class="container footer__bottom">
+      <span>&copy; {% now "Y" %} LLKMusic</span>
+      <a href="{% url 'cart' %}">Shopping cart</a>
     </div>
   </footer>
   <script src="{% static 'js/main.js' %}"></script>
