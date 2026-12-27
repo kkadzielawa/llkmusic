@@ -23,7 +23,7 @@ from django.views.generic import TemplateView
 from blog import admin_views as blog_admin_views
 from blog.views import LearningLandingView, LearningPathDetailView, PostPreviewView
 
-from .sitemaps import BlogPostSitemap, LearningPathSitemap, StaticViewSitemap
+from .sitemaps import BlogPostSitemap, LearningPathSitemap, PerformanceSitemap, StaticViewSitemap
 from .views import canonical_sitemap
 
 
@@ -31,6 +31,7 @@ sitemaps = {
     'pages': StaticViewSitemap,
     'blog_posts': BlogPostSitemap,
     'learning_paths': LearningPathSitemap,
+    'performances': PerformanceSitemap,
 }
 
 urlpatterns = [

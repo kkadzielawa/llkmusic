@@ -2,12 +2,14 @@ from unittest.mock import patch
 import json
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .forms import CheckoutForm, ContactForm
-from .models import Course, Order
+from .models import AboutProfile, Course, Order, Performance, validate_performance_audio
 from .stripe_test_utils import stripe_sdk
 from blog.models import Post
 
@@ -54,9 +56,9 @@ class PagesTests(TestCase):
             ('/courses/', 'Courses'),
             ('/#tools', 'Tools'),
             ('/#repertoire', 'Repertoire'),
-            ('/#performances', 'Performances'),
+            ('/performances/', 'Performances'),
             ('/services/', 'Services'),
-            ('/#about', 'About'),
+            ('/about/', 'About'),
             ('/#contact', 'Contact'),
         ]:
             self.assertContains(response, f'href="{href}"')
@@ -98,7 +100,7 @@ class PagesTests(TestCase):
     def test_homepage_labels_unpublished_sections_without_fabricating_content(self):
         response = self.client.get(reverse('home'))
         self.assertContains(response, 'No lessons published yet')
-        self.assertContains(response, 'Individual performances are not embedded on this page yet.')
+        self.assertContains(response, 'No performances have been published in this portfolio yet')
         self.assertContains(response, 'Practice and reference tools are not published here yet.')
         self.assertContains(response, 'A public repertoire library is not available here yet.')
 
@@ -140,6 +142,7 @@ class PagesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Please fix the highlighted fields and try again.')
         self.assertEqual(len(mail.outbox), 0)
+
 
     @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
     def test_contact_form_honeypot_submission_does_not_send_email(self):
@@ -518,10 +521,18 @@ class SEOTests(TestCase):
         self.assertContains(response, f'https://www.llkmusic.com{reverse("sitemap_xml")}')
 
     def test_sitemap_contains_public_pages_and_excludes_cart(self):
+        public_performance = Performance.objects.create(
+            title='Sitemap performance', slug='sitemap-performance', published=True,
+        )
+        Performance.objects.create(title='Draft performance', slug='draft-sitemap-performance')
         response = self.client.get(reverse('sitemap_xml'))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'https://www.llkmusic.com/')
         self.assertContains(response, 'https://www.llkmusic.com/learn/')
+        self.assertContains(response, f'https://www.llkmusic.com{reverse("about")}')
+        self.assertContains(response, f'https://www.llkmusic.com{reverse("performances")}')
+        self.assertContains(response, f'https://www.llkmusic.com{public_performance.get_absolute_url()}')
+        self.assertNotContains(response, 'draft-sitemap-performance')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("blog:post_list")}')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("courses")}')
         self.assertContains(response, f'https://www.llkmusic.com{reverse("services")}')
@@ -530,3 +541,144 @@ class SEOTests(TestCase):
     def test_cart_page_is_noindex(self):
         response = self.client.get(reverse('cart'))
         self.assertContains(response, 'name="robots" content="noindex, nofollow"', html=False)
+
+
+class MusicianPortfolioTests(TestCase):
+    def create_performance(self, **overrides):
+        values = {
+            'title': 'Chicago Blues Set',
+            'slug': 'chicago-blues-set',
+            'description': 'A published performance description.',
+            'genre': 'Blues',
+            'instruments': 'Guitar',
+            'performance_type': Performance.TYPE_SOLO,
+            'youtube_video_url': 'https://www.youtube.com/watch?v=abcdefghijk',
+            'published': True,
+        }
+        values.update(overrides)
+        return Performance.objects.create(**values)
+
+    def test_about_page_renders_existing_bio_and_philosophy_and_hides_unfilled_sections(self):
+        response = self.client.get(reverse('about'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'I’m Konrad Kadzielawa, a Chicago-based blues and jazz musician.')
+        self.assertContains(response, 'I started playing guitar at 14')
+        self.assertContains(response, 'My approach starts with understanding why music works.')
+        self.assertContains(response, 'Instruments &amp; genres')
+        self.assertContains(response, 'Guitar')
+        self.assertContains(response, 'Piano')
+        self.assertContains(response, 'Public profiles')
+        self.assertNotContains(response, 'Influences</h2>')
+        self.assertNotContains(response, 'Performance experience</p>')
+        self.assertContains(response, 'property="og:type" content="profile"', html=False)
+        self.assertContains(response, '/static/img/personal_photo.png')
+
+    def test_about_profile_and_performance_are_editable_in_admin(self):
+        staff = User.objects.create_superuser(username='portfolio-editor', password='test-pass')
+        self.client.force_login(staff)
+
+        profile = AboutProfile.objects.first()
+        profile_response = self.client.get(reverse('admin:pages_aboutprofile_change', args=[profile.pk]))
+        performance_response = self.client.get(reverse('admin:pages_performance_add'))
+
+        self.assertEqual(profile_response.status_code, 200)
+        self.assertContains(profile_response, 'name="influences"')
+        self.assertContains(profile_response, 'name="performance_experience"')
+        self.assertEqual(performance_response.status_code, 200)
+        self.assertContains(performance_response, 'name="youtube_video_url"')
+        self.assertContains(performance_response, 'name="audio_file"')
+        self.assertContains(performance_response, 'name="educational_articles"')
+
+    def test_performance_index_hides_drafts_and_filter_matches_genre_and_type(self):
+        self.create_performance()
+        self.create_performance(
+            title='Jazz Band', slug='jazz-band', genre='Jazz', performance_type=Performance.TYPE_BAND,
+        )
+        self.create_performance(
+            title='Unpublished take', slug='unpublished-take', published=False,
+        )
+
+        response = self.client.get(reverse('performances'))
+        filtered = self.client.get(reverse('performances'), {'genre': 'Jazz', 'type': Performance.TYPE_BAND})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Chicago Blues Set')
+        self.assertContains(response, 'Jazz Band')
+        self.assertNotContains(response, 'Unpublished take')
+        self.assertContains(filtered, 'Jazz Band')
+        self.assertNotContains(filtered, 'Chicago Blues Set')
+
+    def test_performance_index_and_homepage_do_not_invent_entries(self):
+        response = self.client.get(reverse('performances'))
+        homepage = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'No performances have been published in this portfolio yet')
+        self.assertContains(homepage, 'No performances have been published in this portfolio yet')
+        self.assertNotContains(response, 'Chicago Blues Set')
+
+    def test_homepage_only_features_published_performances_marked_featured(self):
+        self.create_performance(title='Featured blues', slug='featured-blues', featured=True)
+        self.create_performance(title='Not featured', slug='not-featured')
+        self.create_performance(title='Draft feature', slug='draft-feature', featured=True, published=False)
+
+        response = self.client.get(reverse('home'))
+
+        self.assertContains(response, 'Featured blues')
+        self.assertNotContains(response, 'Not featured')
+        self.assertNotContains(response, 'Draft feature')
+
+    def test_performance_detail_has_safe_embed_audio_and_published_related_lessons(self):
+        author = User.objects.create_user(username='lesson-author', password='unused')
+        public_post = Post.objects.create(
+            title='A published lesson', slug='published-performance-lesson', author=author,
+            body='<p>Lesson copy.</p>', published=True,
+        )
+        draft_post = Post.objects.create(
+            title='A draft lesson', slug='draft-performance-lesson', author=author,
+            body='Draft copy.', published=False,
+        )
+        performance = self.create_performance(
+            audio_file='performances/audio/blues-set.mp3',
+            recorded_on='2025-03-10', repertoire_title='Blues Study', repertoire_credit='Konrad Kadzielawa',
+        )
+        performance.educational_articles.add(public_post, draft_post)
+
+        response = self.client.get(performance.get_absolute_url())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'youtube-nocookie.com/embed/abcdefghijk')
+        self.assertContains(response, 'title="Chicago Blues Set video"', html=False)
+        self.assertContains(response, '<audio controls preload="none">', html=False)
+        self.assertContains(response, 'A published lesson')
+        self.assertNotContains(response, 'A draft lesson')
+        self.assertContains(response, 'Blues Study')
+        self.assertContains(response, 'property="og:type" content="video.other"', html=False)
+
+    def test_draft_performance_detail_is_not_public(self):
+        performance = self.create_performance(published=False)
+        response = self.client.get(performance.get_absolute_url())
+        self.assertEqual(response.status_code, 404)
+
+    def test_youtube_urls_only_generate_embed_for_secure_valid_video_urls(self):
+        performance = self.create_performance(youtube_video_url='https://youtu.be/abcdefghijk')
+        self.assertEqual(performance.youtube_embed_url, 'https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0')
+
+        for unsafe_url in (
+            'http://www.youtube.com/watch?v=abcdefghijk',
+            'https://youtube.com/watch?v=bad',
+            'https://youtube.com.evil.example/watch?v=abcdefghijk',
+            'javascript:alert(1)',
+        ):
+            performance.youtube_video_url = unsafe_url
+            with self.subTest(url=unsafe_url):
+                self.assertEqual(performance.youtube_embed_url, '')
+                with self.assertRaises(ValidationError):
+                    performance.full_clean()
+
+    def test_audio_upload_validation_rejects_wrong_format_and_accepts_mp3_header(self):
+        validate_performance_audio(SimpleUploadedFile('example.mp3', b'ID3\x04\x00sample audio'))
+        with self.assertRaises(ValidationError):
+            validate_performance_audio(SimpleUploadedFile('example.mp3', b'not an mp3'))
+        with self.assertRaises(ValidationError):
+            validate_performance_audio(SimpleUploadedFile('example.exe', b'ID3payload'))

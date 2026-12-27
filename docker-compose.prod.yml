@@ -11,6 +11,7 @@ services:
       - "8000"
     volumes:
       - media_data:/app/media
+      - static_data:/app/staticfiles
     depends_on:
       db:
         condition: service_healthy
@@ -39,6 +40,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - media_data:/srv/media:ro
+      - static_data:/srv/static:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -47,5 +49,6 @@ services:
 volumes:
   postgres_data:
   media_data:
+  static_data:
   caddy_data:
   caddy_config:

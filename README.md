@@ -59,6 +59,14 @@ python manage.py runserver
 - The migration seeds the initial subject names. It does not create empty sample paths or assign existing posts to subjects; make those editorial choices in admin before publishing a path.
 - A path can be published before it has lessons. Its public page will explain that no published lessons are available yet.
 
+## About and performances
+
+- `/about/` presents the biography and teaching approach already published on the homepage, the existing portrait, and public profile links already used by the site. Influences and performance history are left empty until verified details are added.
+- `/performances/` lists published entries and filters by genre and performance type. `/performances/<slug>/` shows a single entry with responsive YouTube and/or audio playback, repertoire details, and links to published lessons.
+- In Django admin, edit **About page profile** for biography, musical background, instruments, genres, philosophy, verified influences, performance experience, portrait, and profile links. Create **Performances** entries there, then mark each published; use **Featured** to show it on the homepage.
+- Performance uploads accept MP3, WAV, OGG, or WebM audio up to 32 MB and image thumbnails up to 8 MB. YouTube embeds require a secure video URL and use YouTube's privacy-enhanced host. No performance entries are pre-created, so the public page explains the empty state until real media is added.
+- Apply the portfolio migrations with `python manage.py migrate`. The initial migration adds the About profile using only existing site copy and profile URLs; blank influences and performance history remain editable in admin.
+
 ## Rich lesson authoring
 
 Blog post bodies remain compatible with the existing HTML article field and `/blog/<slug>/` URLs. In Django admin, the article toolbar adds reusable components for notation, guitar tablature, chord and fretboard diagrams, audio and PDF uploads, YouTube embeds, practice and theory callouts, responsive tables, and TeX math.
@@ -86,7 +94,7 @@ Use `docker-compose.prod.yml` on the DigitalOcean droplet with a populated `.env
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-The production stack uses Gunicorn, PostgreSQL, and Caddy for HTTPS termination and media file serving.
+The production stack uses Gunicorn and PostgreSQL behind Caddy. Django's entrypoint collects static assets into a shared volume that Caddy serves at `/static/`; Caddy also serves uploaded media at `/media/`.
 
 Current production values:
 

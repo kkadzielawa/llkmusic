@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<article class="performance-detail">
+  <header class="performance-detail__header section-pad">
+    <div class="container performance-detail__header-inner">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="{% url 'home' %}">Home</a></li><li><a href="{% url 'performances' %}">Performances</a></li><li aria-current="page">{{ performance.title }}</li></ol></nav>
+      <p class="eyebrow">{% if performance.genre %}{{ performance.genre }}{% endif %}{% if performance.performance_type %}{% if performance.genre %} · {% endif %}{{ performance.get_performance_type_display }}{% endif %}</p>
+      <h1>{{ performance.title }}</h1>
+      {% if performance.description %}<div class="performance-detail__description">{{ performance.description|linebreaks }}</div>{% endif %}
+      <dl class="performance-metadata">
+        {% if performance.recorded_on %}<div><dt>Recorded</dt><dd><time datetime="{{ performance.recorded_on|date:'Y-m-d' }}">{{ performance.recorded_on|date:"F j, Y" }}</time></dd></div>{% endif %}
+        {% if performance.instruments %}<div><dt>Instruments</dt><dd>{{ performance.instruments }}</dd></div>{% endif %}
+        {% if performance.repertoire_title %}<div><dt>Repertoire</dt><dd>{{ performance.repertoire_title }}{% if performance.repertoire_credit %}<span> · {{ performance.repertoire_credit }}</span>{% endif %}</dd></div>{% endif %}
+      </dl>
+    </div>
+  </header>
+
+  {% if performance.youtube_embed_url or performance.audio_file or performance.thumbnail %}
+  <section class="performance-player-section" aria-label="Performance media">
+    <div class="container">
+      {% if performance.youtube_embed_url %}
+      <div class="video-frame"><iframe src="{{ performance.youtube_embed_url }}" title="{{ performance.title }} video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation"></iframe></div>
+      {% endif %}
+      {% if performance.audio_file %}
+      <div class="audio-player"><h2>Listen to the audio</h2><audio controls preload="none"><source src="{{ performance.audio_file.url }}">Your browser does not support the audio player. <a href="{{ performance.audio_file.url }}">Download the audio file</a>.</audio><a class="text-link" href="{{ performance.audio_file.url }}" download>Download audio <span aria-hidden="true">↓</span></a></div>
+      {% endif %}
+      {% if not performance.youtube_embed_url and not performance.audio_file and performance.thumbnail %}<img class="performance-detail__still" src="{{ performance.thumbnail.url }}" alt="Image for {{ performance.title }}">{% endif %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if related_articles %}
+  <section class="related-learning section-pad" aria-labelledby="related-learning-heading">
+    <div class="container">
+      <p class="eyebrow">Go deeper</p><h2 id="related-learning-heading">Related lessons</h2>
+      <ul class="related-lesson-list">{% for post in related_articles %}<li><a href="{% url 'blog:post_detail' post.slug %}">{{ post.title }} <span aria-hidden="true">→</span></a></li>{% endfor %}</ul>
+    </div>
+  </section>
+  {% endif %}
+</article>
+{% endblock content %}
