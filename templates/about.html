@@ -18,7 +18,7 @@
       </div>
     </div>
     <figure class="profile-portrait">
-      {% if profile.portrait %}<img src="{{ profile.portrait.url }}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% else %}<img src="{% static 'img/personal_photo.png' %}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% endif %}
+      {% if profile.portrait %}<img src="{{ profile.portrait.url }}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% else %}<img src="{% static 'img/personal_pic.jpg' %}" alt="Portrait of {{ profile.name }}" width="640" height="640">{% endif %}
       <figcaption>{{ profile.name }} · Chicago</figcaption>
     </figure>
   </div>

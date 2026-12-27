@@ -281,7 +281,7 @@ class AboutPageView(SEOContextMixin, TemplateView):
         if profile and profile.portrait:
             context['og_image'] = f'{settings.SITE_URL}{profile.portrait.url}'
         else:
-            context['og_image'] = f'{settings.SITE_URL}{static("img/personal_photo.png")}'
+            context['og_image'] = f'{settings.SITE_URL}{static("img/personal_pic.jpg")}'
         return context
 
     def get_json_ld(self):
@@ -289,7 +289,7 @@ class AboutPageView(SEOContextMixin, TemplateView):
         about_url = f'{settings.SITE_URL}{reverse("about")}'
         image_url = (
             f'{settings.SITE_URL}{profile.portrait.url}' if profile.portrait
-            else f'{settings.SITE_URL}{static("img/personal_photo.png")}'
+            else f'{settings.SITE_URL}{static("img/personal_pic.jpg")}'
         )
         return {
             '@context': 'https://schema.org',

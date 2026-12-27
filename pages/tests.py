@@ -572,7 +572,7 @@ class MusicianPortfolioTests(TestCase):
         self.assertNotContains(response, 'Influences</h2>')
         self.assertNotContains(response, 'Performance experience</p>')
         self.assertContains(response, 'property="og:type" content="profile"', html=False)
-        self.assertContains(response, '/static/img/personal_photo.png')
+        self.assertContains(response, '/static/img/personal_pic.jpg')
 
     def test_about_profile_and_performance_are_editable_in_admin(self):
         staff = User.objects.create_superuser(username='portfolio-editor', password='test-pass')
