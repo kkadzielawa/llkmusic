@@ -16,11 +16,12 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import path, include
 from django.views.generic import TemplateView
 
 from blog import admin_views as blog_admin_views
-from blog.views import LearningLandingView, LearningPathDetailView
+from blog.views import LearningLandingView, LearningPathDetailView, PostPreviewView
 
 from .sitemaps import BlogPostSitemap, LearningPathSitemap, StaticViewSitemap
 from .views import canonical_sitemap
@@ -35,6 +36,8 @@ sitemaps = {
 urlpatterns = [
     path('admin/blog/media-upload/', blog_admin_views.upload_editor_media, name='blog_editor_media_upload'),
     path('admin/blog/image-upload/', blog_admin_views.upload_editor_image, name='blog_editor_image_upload'),
+    path('blog/media-download/<path:file_path>', blog_admin_views.download_editor_media, name='blog_editor_media_download'),
+    path('blog/preview/<slug:slug>/', staff_member_required(PostPreviewView.as_view()), name='blog_post_preview'),
     path('admin/', admin.site.urls),
     path(
         'robots.txt',
