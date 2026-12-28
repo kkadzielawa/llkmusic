@@ -178,22 +178,19 @@ If distributed spam continues, the next step is a server-verified challenge such
 
 ## CI/CD
 
-This repo now includes a GitHub Actions workflow at `.github/workflows/deploy.yml` that runs whenever the `deploy` branch receives a push.
+This repo includes a GitHub Actions workflow at `.github/workflows/deploy.yml` that runs Django checks and tests for pull requests targeting `main`. After a pull request is merged, the push to `main` runs the checks and tests again, then deploys if they pass.
 
-- `main` is the local/staging branch.
-- `deploy` is the production branch.
-- Merge `main` into `deploy` to trigger a production deploy.
+- `main` is the production branch.
+- Open pull requests against `main` to run the test job.
+- Merge a passing pull request into `main` to trigger a production deploy.
 
 Release flow:
 
 ```bash
-git checkout main
-git pull origin main
-
-git checkout deploy
-git pull origin deploy
-git merge main
-git push origin deploy
+git checkout -b feature/my-change
+# make and commit the change
+git push -u origin feature/my-change
+# open a pull request targeting main and merge after checks pass
 ```
 
 The workflow does two things:
@@ -221,4 +218,4 @@ Expected droplet setup:
 - `docker compose` plugin installed on the droplet
 - `scripts/deploy-production.sh` executable
 
-The deploy script intentionally refuses to continue if the droplet checkout has uncommitted changes. That keeps production deploys predictable and prevents server-side edits from being silently overwritten. After that clean-worktree check passes, it hard-resets the production checkout to `origin/deploy`, which lets production recover cleanly from forced branch realignments.
+The deploy script intentionally refuses to continue if the droplet checkout has uncommitted changes. That keeps production deploys predictable and prevents server-side edits from being silently overwritten. After that clean-worktree check passes, it hard-resets the production checkout to `origin/main`, which lets production recover cleanly from forced branch realignments.
