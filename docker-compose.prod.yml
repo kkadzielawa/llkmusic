@@ -5,6 +5,7 @@ services:
     env_file:
       - .env
     environment:
+      DEBUG: "False"
       # The web service is reachable only through Caddy, which sets this header.
       TRUST_PROXY_IP: "True"
     expose:

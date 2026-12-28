@@ -23,7 +23,7 @@ fi
 
 echo "Fetching latest code..."
 git fetch origin "$BRANCH"
-git checkout "$BRANCH"
+git checkout -B "$BRANCH" "origin/$BRANCH"
 git reset --hard "origin/$BRANCH"
 
 echo "Building and restarting containers..."
