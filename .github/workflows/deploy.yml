@@ -92,32 +92,65 @@ jobs:
 
       - name: Smoke check production site
         run: |
-          base_css="$(mktemp)"
-          dark_css="$(mktemp)"
-          trap 'rm -f "$base_css" "$dark_css"' EXIT
-          for attempt in $(seq 1 12); do
-            if curl --fail --silent --show-error --location https://www.llkmusic.com/ >/dev/null \
-              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/base.css -o "$base_css" \
-              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/nav_sidebar.css >/dev/null \
-              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/login.css >/dev/null \
-              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/dark_mode.css -o "$dark_css"; then
-              if python - "$base_css" "$dark_css" <<'PY'
-          from pathlib import Path
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urljoin, urlsplit
+          from urllib.request import Request, urlopen
           import re
           import sys
+          import time
 
-          base_css = Path(sys.argv[1]).read_text()
-          dark_css = Path(sys.argv[2]).read_text()
-          if not re.search(r"\.visually-hidden\s*\{[^}]*\bposition\s*:\s*absolute\s*;", base_css, re.S):
-              raise SystemExit("Django admin base.css is missing its visually-hidden rule")
-          if not re.search(r"\.theme-toggle\s+\.visually-hidden\s*\{[^}]*\bdisplay\s*:\s*none\s*;", dark_css, re.S):
-              raise SystemExit("Django admin dark_mode.css is missing its hidden theme labels rule")
+          site_url = "https://www.llkmusic.com/"
+
+
+          class StylesheetLinks(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links = {}
+
+              def handle_starttag(self, tag, attrs):
+                  if tag != "link":
+                      return
+                  attrs = dict(attrs)
+                  if "stylesheet" not in attrs.get("rel", "").split():
+                      return
+                  href = attrs.get("href", "")
+                  name = urlsplit(href).path.rsplit("/", 1)[-1]
+                  for stem in ("base", "dark_mode"):
+                      if name.startswith(f"{stem}.") and name.endswith(".css"):
+                          self.links[stem] = urljoin(site_url, href)
+
+
+          def fetch(url):
+              request = Request(url, headers={"Cache-Control": "no-cache"})
+              with urlopen(request, timeout=15) as response:
+                  if response.status != 200:
+                      raise RuntimeError(f"{url} returned HTTP {response.status}")
+                  return response.read().decode("utf-8")
+
+
+          for attempt in range(1, 13):
+              try:
+                  fetch(site_url)
+                  login_html = fetch(urljoin(site_url, "admin/login/"))
+                  links = StylesheetLinks()
+                  links.feed(login_html)
+                  if set(links.links) != {"base", "dark_mode"}:
+                      raise RuntimeError("admin login did not reference both base and dark-mode CSS")
+
+                  base_css = fetch(links.links["base"])
+                  dark_css = fetch(links.links["dark_mode"])
+                  if not re.search(r"\.visually-hidden\s*\{[^}]*\bposition\s*:\s*absolute\s*;", base_css, re.S):
+                      raise RuntimeError(f"{links.links['base']} is missing Django's visually-hidden rule")
+                  if not re.search(r"\.theme-toggle\s+\.visually-hidden\s*\{[^}]*\bdisplay\s*:\s*none\s*;", dark_css, re.S):
+                      raise RuntimeError(f"{links.links['dark_mode']} is missing Django's hidden theme-label rule")
+
+                  print("Production homepage and hashed Django admin CSS are healthy.")
+                  break
+              except (HTTPError, URLError, RuntimeError, UnicodeDecodeError) as error:
+                  print(f"Production smoke attempt {attempt}/12 failed: {error}", file=sys.stderr)
+                  if attempt == 12:
+                      raise SystemExit("Production smoke check failed after retries.") from error
+                  time.sleep(5)
           PY
-              then
-                exit 0
-              fi
-            fi
-            sleep 5
-          done
-          echo "Production smoke check failed after retries: site or admin CSS did not become healthy."
-          exit 1
