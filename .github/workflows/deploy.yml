@@ -88,9 +88,26 @@ jobs:
 
       - name: Smoke check production site
         run: |
+          base_css="$(mktemp)"
+          dark_css="$(mktemp)"
+          trap 'rm -f "$base_css" "$dark_css"' EXIT
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error --location https://www.llkmusic.com/ >/dev/null \
-              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/base.css >/dev/null; then
+              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/base.css -o "$base_css" \
+              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/nav_sidebar.css >/dev/null \
+              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/login.css >/dev/null \
+              && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/dark_mode.css -o "$dark_css"; then
+              python - "$base_css" "$dark_css" <<'PY'
+          from pathlib import Path
+          import sys
+
+          base_css = Path(sys.argv[1]).read_text()
+          dark_css = Path(sys.argv[2]).read_text()
+          if ".visually-hidden {" not in base_css or "position: absolute;" not in base_css:
+              raise SystemExit("Django admin base.css is missing its visually-hidden rule")
+          if ".theme-toggle .visually-hidden {" not in dark_css or "display: none;" not in dark_css:
+              raise SystemExit("Django admin dark_mode.css is missing its hidden theme labels rule")
+          PY
               exit 0
             fi
             sleep 5
