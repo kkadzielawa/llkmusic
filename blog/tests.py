@@ -93,7 +93,10 @@ class BlogTests(TestCase):
         response = self.client.get(self.post.get_absolute_url())
 
         self.assertContains(response, '@coderline/alphatab@1.9.0/dist/alphaTab.min.js', html=False)
-        self.assertContains(response, '/static/js/music-content.js', html=False)
+        self.assertRegex(
+            response.content.decode(),
+            r'/static/js/music-content(?:\.[0-9a-f]+)?\.js',
+        )
         self.assertContains(response, 'mathjax@3.2.2/es5/tex-chtml.js', html=False)
 
     def test_article_table_survives_sanitization_and_renders_accessibly(self):

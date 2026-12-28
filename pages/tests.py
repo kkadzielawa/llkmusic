@@ -508,7 +508,10 @@ class SEOTests(TestCase):
         self.assertContains(response, 'blues &amp; jazz Chicago', html=False)
         self.assertContains(response, 'property="og:site_name" content="LLKMusic"', html=False)
         self.assertContains(response, '<link rel="canonical" href="https://www.llkmusic.com/">', html=False)
-        self.assertContains(response, 'rel="icon" href="/static/img/logo.jpg" type="image/jpeg"', html=False)
+        self.assertRegex(
+            response.content.decode(),
+            r'rel="icon" href="/static/img/logo(?:\.[0-9a-f]+)?\.jpg" type="image/jpeg"',
+        )
         self.assertContains(response, 'application/ld+json')
         self.assertContains(response, '"@type": "WebSite"')
         self.assertContains(response, '"alternateName": ["LLK Music", "llkmusic", "LLKMusicVideos", "llkmusicvideos"]', html=False)
@@ -572,7 +575,10 @@ class MusicianPortfolioTests(TestCase):
         self.assertNotContains(response, 'Influences</h2>')
         self.assertNotContains(response, 'Performance experience</p>')
         self.assertContains(response, 'property="og:type" content="profile"', html=False)
-        self.assertContains(response, '/static/img/personal_pic.jpg')
+        self.assertRegex(
+            response.content.decode(),
+            r'/static/img/personal_pic(?:\.[0-9a-f]+)?\.jpg',
+        )
 
     def test_about_profile_and_performance_are_editable_in_admin(self):
         staff = User.objects.create_superuser(username='portfolio-editor', password='test-pass')
