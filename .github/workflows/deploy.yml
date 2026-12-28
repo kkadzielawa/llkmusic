@@ -91,7 +91,7 @@ jobs:
           script_stop: true
           script: |
             cd ${{ secrets.DO_APP_DIR }}
-            APP_DIR=${{ secrets.DO_APP_DIR }} ./scripts/deploy-production.sh
+            APP_DIR="${{ secrets.DO_APP_DIR }}" BRANCH=main ./scripts/deploy-production.sh
 
       - name: Smoke check production site
         run: |
