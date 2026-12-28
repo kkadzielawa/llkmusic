@@ -1,14 +1,17 @@
 name: Deploy Production
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     branches:
-      - deploy
+      - main
   workflow_dispatch:
 
 concurrency:
-  group: production-deploy
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -68,6 +71,7 @@ jobs:
         run: python manage.py test
 
   deploy:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: test
@@ -97,19 +101,23 @@ jobs:
               && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/nav_sidebar.css >/dev/null \
               && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/login.css >/dev/null \
               && curl --fail --silent --show-error --location https://www.llkmusic.com/static/admin/css/dark_mode.css -o "$dark_css"; then
-              python - "$base_css" "$dark_css" <<'PY'
+              if python - "$base_css" "$dark_css" <<'PY'
           from pathlib import Path
+          import re
           import sys
 
           base_css = Path(sys.argv[1]).read_text()
           dark_css = Path(sys.argv[2]).read_text()
-          if ".visually-hidden {" not in base_css or "position: absolute;" not in base_css:
+          if not re.search(r"\.visually-hidden\s*\{[^}]*\bposition\s*:\s*absolute\s*;", base_css, re.S):
               raise SystemExit("Django admin base.css is missing its visually-hidden rule")
-          if ".theme-toggle .visually-hidden {" not in dark_css or "display: none;" not in dark_css:
+          if not re.search(r"\.theme-toggle\s+\.visually-hidden\s*\{[^}]*\bdisplay\s*:\s*none\s*;", dark_css, re.S):
               raise SystemExit("Django admin dark_mode.css is missing its hidden theme labels rule")
           PY
-              exit 0
+              then
+                exit 0
+              fi
             fi
             sleep 5
           done
+          echo "Production smoke check failed after retries: site or admin CSS did not become healthy."
           exit 1
